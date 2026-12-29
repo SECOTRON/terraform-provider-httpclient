@@ -54,6 +54,17 @@ type API struct {
 	hide     int
 	running  int
 	requests []Request
+	custom   map[string]http.HandlerFunc
+}
+
+// Handle answers path with h. Its requests are recorded with the path as Op.
+func (a *API) Handle(path string, h http.HandlerFunc) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.custom == nil {
+		a.custom = map[string]http.HandlerFunc{}
+	}
+	a.custom[path] = h
 }
 
 // New starts an API that stops when the test ends.
@@ -169,6 +180,11 @@ func (a *API) serve(w http.ResponseWriter, r *http.Request) {
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if h := a.custom[r.URL.Path]; h != nil {
+		a.requests = append(a.requests, Request{r.URL.Path, r.Method, r.URL.Path, r.URL.Query(), r.Header, string(raw), body})
+		h(w, r)
+		return
+	}
 	a.requests = append(a.requests, Request{op, r.Method, r.URL.Path, r.URL.Query(), r.Header, string(raw), body})
 	if f := a.fail[op]; f != nil && f.times > 0 {
 		f.times--

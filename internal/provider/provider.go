@@ -10,6 +10,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	pschema "github.com/hashicorp/terraform-plugin-framework/provider/schema"
@@ -24,7 +25,10 @@ import (
 
 type httpclientProvider struct{ version string }
 
-var _ provider.ProviderWithValidateConfig = (*httpclientProvider)(nil)
+var (
+	_ provider.ProviderWithValidateConfig     = (*httpclientProvider)(nil)
+	_ provider.ProviderWithEphemeralResources = (*httpclientProvider)(nil)
+)
 
 // providerData is shared with every resource. Its fields are nil while the
 // provider configuration holds values that are not known yet.
@@ -194,4 +198,10 @@ func (p *httpclientProvider) Resources(context.Context) []func() resource.Resour
 	return []func() resource.Resource{newObjectResource}
 }
 
-func (p *httpclientProvider) DataSources(context.Context) []func() datasource.DataSource { return nil }
+func (p *httpclientProvider) DataSources(context.Context) []func() datasource.DataSource {
+	return []func() datasource.DataSource{newRequestDataSource}
+}
+
+func (p *httpclientProvider) EphemeralResources(context.Context) []func() ephemeral.EphemeralResource {
+	return []func() ephemeral.EphemeralResource{newRequestEphemeral}
+}

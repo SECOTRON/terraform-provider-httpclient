@@ -52,6 +52,8 @@ type Request struct {
 	ResponseFormat string        // "text" or "base64"; anything else means JSON
 	Timeout        time.Duration // overrides Config.Timeout when set
 	Retry          *Retry        // overrides Config.Retry when set
+
+	target *url.URL // set by Follow, in place of Path and Query
 }
 
 // Response is a received answer, whatever its status. Header names are lower case.
@@ -177,7 +179,28 @@ func (c *Client) Do(ctx context.Context, r Request) (Response, error) {
 
 var absolute = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*:)?//`)
 
+// Follow returns r aimed at link, which may be relative to r. The link must
+// point to the same host, because r carries credentials.
+func (c *Client) Follow(r Request, link string) (Request, error) {
+	from, err := c.url(r)
+	if err != nil {
+		return r, err
+	}
+	to, err := from.Parse(link)
+	if err != nil {
+		return r, errors.New("the link is not a valid URL")
+	}
+	if to.Scheme != from.Scheme || to.Host != from.Host {
+		return r, fmt.Errorf("the link points to another host (%s)", to.Host)
+	}
+	r.target, r.Path, r.Query = to, to.EscapedPath(), nil
+	return r, nil
+}
+
 func (c *Client) url(r Request) (*url.URL, error) {
+	if r.target != nil {
+		return r.target, nil
+	}
 	if absolute.MatchString(r.Path) {
 		return nil, fmt.Errorf("path %q must be relative to the base URL", r.Path)
 	}

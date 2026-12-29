@@ -68,7 +68,10 @@ func (c *cli) config(hcl string) {
 
 // run returns the combined output and whether the command succeeded.
 func (c *cli) run(args ...string) (string, bool) {
-	cmd := exec.Command(c.tool, append(args, "-no-color")...)
+	if args[0] != "state" {
+		args = append(args, "-no-color")
+	}
+	cmd := exec.Command(c.tool, args...)
 	cmd.Dir, cmd.Env = c.dir, c.env
 	out, err := cmd.CombinedOutput()
 	return string(out), err == nil
