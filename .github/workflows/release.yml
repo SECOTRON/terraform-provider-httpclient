@@ -120,8 +120,10 @@ jobs:
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_FINGERPRINT: ${{ vars.GPG_FINGERPRINT }}
         run: |
           [ -n "$GPG_PRIVATE_KEY" ] || { echo '::error::the secret GPG_PRIVATE_KEY is not set in the environment release-signing'; exit 1; }
+          [ -n "$GPG_FINGERPRINT" ] || { echo '::error::the variable GPG_FINGERPRINT is not set'; exit 1; }
           cd out
           sums=$(ls ./*_SHA256SUMS)
           sha256sum -c "$sums"
@@ -129,7 +131,10 @@ jobs:
           export GNUPGHOME
           trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
           gpg --batch --quiet --import <<< "$GPG_PRIVATE_KEY"
-          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --detach-sign --output "$sums.sig" "$sums" <<< "$GPG_PASSPHRASE"
+          # The registries accept only the published SECOTRON key.
+          actual=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" && !seen++ { print $10 }')
+          [ "$actual" = "$GPG_FINGERPRINT" ] || { echo "::error::the signing key is $actual, expected $GPG_FINGERPRINT"; exit 1; }
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --local-user "$GPG_FINGERPRINT" --detach-sign --output "$sums.sig" "$sums" <<< "$GPG_PASSPHRASE"
           gpg --batch --verify "$sums.sig" "$sums"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
