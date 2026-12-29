@@ -8,11 +8,11 @@ test:
 
 # Acceptance tests run a real CLI against an in-process API. No external service is used.
 testacc:
-	TF_ACC=1 go test ./internal/provider/ -timeout 20m
+	TF_ACC=1 go test ./internal/provider/ -parallel 5 -timeout 20m
 
 testacc-tofu:
 	TF_ACC=1 TF_ACC_TERRAFORM_PATH="$$(command -v tofu)" TF_ACC_PROVIDER_HOST=registry.opentofu.org \
-		go test ./internal/provider/ -timeout 20m
+		go test ./internal/provider/ -parallel 5 -timeout 20m
 
 fmt:
 	@test -z "$$(gofmt -l .)" || { gofmt -l .; echo "run gofmt -w"; exit 1; }

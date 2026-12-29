@@ -78,6 +78,19 @@ func TestUpdateKeepsPlannedCaptures(t *testing.T) {
 	}
 }
 
+func TestUpdateReplacesStaleCaptures(t *testing.T) {
+	api, e, o := created(t, func() Object {
+		o := restObject()
+		o.Capture["rev"] = "read.revision"
+		return o
+	}())
+	api.Set("1", "revision", 5)
+	o.Stale = []string{"rev"}
+	if got := e.Update(ctx, o, Secret{}, true); got.Captured["rev"] != json.Number("5") {
+		t.Errorf("got %v", got.Captured["rev"])
+	}
+}
+
 func TestUpdateReadFailure(t *testing.T) {
 	api, e, o := created(t, restObject())
 	api.Fail("read", 99, 403)

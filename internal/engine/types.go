@@ -67,6 +67,7 @@ type Object struct {
 	Capture        map[string]string // name to expression, see CaptureSource
 	Captured       map[string]any
 	Rules          object.Rules
+	Stale          []string // captures that Update replaces instead of keeping
 }
 
 // Secret holds values that are sent but never stored or shown.

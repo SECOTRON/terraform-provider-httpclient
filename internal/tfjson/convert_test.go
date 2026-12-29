@@ -126,3 +126,13 @@ func TestToJSONShape(t *testing.T) {
 		t.Errorf("%#v %v", got, err)
 	}
 }
+
+func TestToJSONMarked(t *testing.T) {
+	got, err := ToJSONMarked(obj(map[string]attr.Value{"a": types.StringUnknown(), "b": tup(str("x"), types.DynamicUnknown())}))
+	if err != nil || !reflect.DeepEqual(got, map[string]any{"a": Unknown, "b": []any{"x", Unknown}}) {
+		t.Errorf("%#v %v", got, err)
+	}
+	if got, err := ToJSONMarked(types.DynamicUnknown()); err != nil || got != Unknown {
+		t.Errorf("%#v %v", got, err)
+	}
+}

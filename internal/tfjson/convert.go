@@ -23,12 +23,24 @@ var ErrUnknown = errors.New("value is not known yet")
 
 const precision = 512
 
+// Unknown stands for an unknown value in the result of ToJSONMarked. A NUL byte
+// keeps it apart from real text.
+const Unknown = "\x00unknown"
+
 // ToJSON converts a Terraform value to a JSON value.
-func ToJSON(v attr.Value) (any, error) {
+func ToJSON(v attr.Value) (any, error) { return convert(v, false) }
+
+// ToJSONMarked is ToJSON with Unknown in place of values that are not known yet.
+func ToJSONMarked(v attr.Value) (any, error) { return convert(v, true) }
+
+func convert(v attr.Value, marked bool) (any, error) {
 	if v == nil {
 		return nil, nil
 	}
 	if v.IsUnknown() {
+		if marked {
+			return Unknown, nil
+		}
 		return nil, ErrUnknown
 	}
 	if v.IsNull() {
@@ -36,7 +48,7 @@ func ToJSON(v attr.Value) (any, error) {
 	}
 	switch v := v.(type) {
 	case types.Dynamic:
-		return ToJSON(v.UnderlyingValue())
+		return convert(v.UnderlyingValue(), marked)
 	case types.String:
 		return v.ValueString(), nil
 	case types.Bool:
@@ -46,15 +58,15 @@ func ToJSON(v attr.Value) (any, error) {
 	case types.Int64:
 		return json.Number(fmt.Sprint(v.ValueInt64())), nil
 	case types.List:
-		return array(v.Elements())
+		return array(v.Elements(), marked)
 	case types.Set:
-		return array(v.Elements())
+		return array(v.Elements(), marked)
 	case types.Tuple:
-		return array(v.Elements())
+		return array(v.Elements(), marked)
 	case types.Map:
-		return object(v.Elements())
+		return object(v.Elements(), marked)
 	case types.Object:
-		return object(v.Attributes())
+		return object(v.Attributes(), marked)
 	}
 	return nil, fmt.Errorf("unsupported type %T", v)
 }
@@ -71,10 +83,10 @@ func number(f *big.Float) json.Number {
 	return json.Number(f.Text('g', -1))
 }
 
-func array(vs []attr.Value) (any, error) {
+func array(vs []attr.Value, marked bool) (any, error) {
 	out := make([]any, len(vs))
 	for i, e := range vs {
-		j, err := ToJSON(e)
+		j, err := convert(e, marked)
 		if err != nil {
 			return nil, err
 		}
@@ -83,10 +95,10 @@ func array(vs []attr.Value) (any, error) {
 	return out, nil
 }
 
-func object(vs map[string]attr.Value) (any, error) {
+func object(vs map[string]attr.Value, marked bool) (any, error) {
 	out := make(map[string]any, len(vs))
 	for k, e := range vs {
-		j, err := ToJSON(e)
+		j, err := convert(e, marked)
 		if err != nil {
 			return nil, err
 		}

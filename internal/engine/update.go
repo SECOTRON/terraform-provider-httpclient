@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/SECOTRON/terraform-provider-httpsmith/internal/object"
@@ -46,7 +47,7 @@ func (e *Engine) Update(ctx context.Context, o Object, secret Secret, write bool
 		return Outcome{Err: errors.New("the API accepted the update, but the object cannot be found afterwards. " +
 			"Check the read settings; the next plan will show whether the object still exists")}
 	}
-	out.Captured = keep(o.Captured, out.Captured)
+	out.Captured = keep(o, out.Captured)
 	return out
 }
 
@@ -58,7 +59,7 @@ func (e *Engine) refresh(ctx context.Context, o Object) Outcome {
 	if !got.Exists {
 		return Outcome{Err: errors.New("the object cannot be found with the new read settings; nothing was saved")}
 	}
-	out := Outcome{Body: o.Body, Captured: keep(o.Captured, got.Captured), Exists: true, Save: true}
+	out := Outcome{Body: o.Body, Captured: keep(o, got.Captured), Exists: true, Save: true}
 	if paths := object.Diff(o.Body, got.Body, o.Rules); len(paths) > 0 {
 		out.Warnings = append(out.Warnings, fmt.Sprintf(
 			"With the new settings these fields differ from the API: %s. The next plan will show them as changes.", strings.Join(paths, ", ")))
@@ -68,10 +69,13 @@ func (e *Engine) refresh(ctx context.Context, o Object) Outcome {
 
 // keep returns planned values, because a plan's known values may not change
 // during apply, and fresh ones where the plan had none.
-func keep(planned, fresh map[string]any) map[string]any {
+func keep(o Object, fresh map[string]any) map[string]any {
+	if fresh == nil {
+		return nil
+	}
 	out := make(map[string]any, len(fresh))
 	for name, v := range fresh {
-		if p := planned[name]; p != nil {
+		if p := o.Captured[name]; p != nil && !slices.Contains(o.Stale, name) {
 			v = p
 		}
 		out[name] = v
