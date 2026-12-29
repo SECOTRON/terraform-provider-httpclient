@@ -1,0 +1,8 @@
+.superpowers/
+dist/
+bin/
+*.tfstate*
+.terraform/
+.terraform.lock.hcl
+coverage.out
+.DS_Store
