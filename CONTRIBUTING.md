@@ -70,3 +70,17 @@ the release stops when the key does not match it.
 
 To release, merge the open release pull request. The workflow builds, signs and attests the files before it publishes
 the release. A manual run of the Release workflow builds and signs without publishing.
+
+## Workflow credentials
+
+Release and docs workflows use short-lived tokens of two GitHub Apps owned by SECOTRON. Without an app they fall back
+to the tokens `RELEASE_TOKEN` and `DOCS_DISPATCH_TOKEN`.
+
+| App | Installed on | Permissions | Set in this repository |
+| --- | --- | --- | --- |
+| release | the repositories that release | Contents, Pull requests, Issues: read and write | variable `RELEASE_APP_CLIENT_ID`; secret `RELEASE_APP_PRIVATE_KEY` in environment `release-app` |
+| docs-dispatch | `SECOTRON/docs` only | Contents: read and write | variable `DOCS_APP_CLIENT_ID`; secret `DOCS_APP_PRIVATE_KEY` in environment `docs-dispatch` |
+
+Both environments allow only `main`. App private keys do not expire: replace one if it may have leaked.
+
+The release signing key (GPG) does expire: the maintainers keep a calendar reminder six months ahead.
