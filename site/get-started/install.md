@@ -9,7 +9,7 @@ Add the provider to your configuration and run `terraform init` or `tofu init`:
 terraform {
   required_providers {
     httpclient = {
-      source  = "SECOTRON/httpclient"
+      source  = "secotron/httpclient"
       version = "~> 0.1"
     }
   }

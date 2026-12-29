@@ -21,7 +21,7 @@ func main() {
 	debug := flag.Bool("debug", false, "run with support for debuggers such as delve")
 	flag.Parse()
 	err := providerserver.Serve(context.Background(), provider.New(version), providerserver.ServeOpts{
-		Address: "registry.terraform.io/SECOTRON/httpclient",
+		Address: "registry.terraform.io/secotron/httpclient",
 		Debug:   *debug,
 	})
 	if err != nil {

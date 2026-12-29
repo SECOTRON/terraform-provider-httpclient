@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     httpclient = {
-      source  = "SECOTRON/httpclient"
+      source  = "secotron/httpclient"
       version = "~> 0.1"
     }
   }
