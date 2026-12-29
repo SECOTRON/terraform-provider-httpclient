@@ -340,3 +340,25 @@ func TestRedirects(t *testing.T) {
 		t.Error("the body was sent to another host")
 	}
 }
+
+func TestInsecureNeedsNoOtherTLSSetting(t *testing.T) {
+	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, "%q", r.Host)
+	}))
+	s.Config.ErrorLog = discardLog()
+	s.StartTLS()
+	defer s.Close()
+	for _, insecure := range []bool{false, true} {
+		c, err := New(Config{BaseURL: s.URL, TLS: TLS{InsecureSkipVerify: insecure}, Retry: Retry{MaxAttempts: 1}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := c.Do(t.Context(), Request{Method: "GET", Path: "/", Headers: map[string]string{"host": "other.example"}})
+		if (err == nil) != insecure {
+			t.Errorf("insecure %v: %v", insecure, err)
+		}
+		if insecure && resp.Body != "other.example" {
+			t.Errorf("the Host header was not replaced: %v", resp.Body)
+		}
+	}
+}

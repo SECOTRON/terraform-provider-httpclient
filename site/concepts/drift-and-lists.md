@@ -18,6 +18,14 @@ left with your configuration.
 If the API never returns a field, such as a password, use `secret_body`. If it returns the field in another form, list
 the path in `ignore_drift`. Its remote value is then ignored, but changing it in the configuration still sends an update.
 
+To ignore a field of your own configuration, for example a value that differs on every run, name just that field:
+
+```terraform
+lifecycle {
+  ignore_changes = [body.path]
+}
+```
+
 ## Lists
 
 Lists are compared in order, unless you name a key:

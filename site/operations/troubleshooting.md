@@ -51,6 +51,11 @@ A field in `replace_on` that the API never returns, or returns in another form, 
 warns about it after the create. Add the field to `ignore_drift`; changing it in the configuration still replaces the
 object.
 
+## A changed file is not sent again
+
+Only the path of a `file` is stored, so the provider does not see new content. Add its hash to `triggers` of
+`httpclient_request`: `triggers = filesha256("app.zip")`.
+
 ## Too many requests
 
 Status 429 is retried, and `Retry-After` is respected up to `retry.max_wait`. If that is not enough, set

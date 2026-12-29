@@ -4,7 +4,7 @@ description: "What differs from TerraCurl, and how to move."
 ---
 
 [TerraCurl](https://github.com/devops-rob/terraform-provider-terracurl) covers similar ground. This provider was written
-separately, with a schema of its own. The comparison is based on the documentation of TerraCurl 2.11.0.
+separately, with a schema of its own. The comparison is based on the documentation and issues of TerraCurl 2.11.0.
 
 | Capability | TerraCurl | httpclient |
 |---|---|---|
@@ -27,6 +27,11 @@ separately, with a schema of its own. The comparison is based on the documentati
 Two things TerraCurl allows are left out on purpose. TLS settings and long-lived credentials are set per provider alias
 instead of per request. And read and delete cannot use a write-only secret of the resource, because that would mean
 storing it.
+
+These are not supported here either: caching a data source between runs
+([#111](https://github.com/devops-rob/terraform-provider-terracurl/issues/111)) and running a local command before a
+request ([#51](https://github.com/devops-rob/terraform-provider-terracurl/issues/51)). For a directory of CA
+certificates, join the files: `ca_cert_pem = join("\n", [for f in fileset("certs", "*.pem") : file("certs/${f}")])`.
 
 ## Moving
 
