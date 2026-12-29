@@ -13,7 +13,7 @@
 * **internal/httpx:** safe retries, attempt logs and redaction ([37a511e](https://github.com/SECOTRON/terraform-provider-httpclient/commit/37a511ec24a07989d8290a803421f0983f3a7dab))
 * **internal/object:** compare managed fields with API objects ([7b47a3d](https://github.com/SECOTRON/terraform-provider-httpclient/commit/7b47a3dac764aef4c24e5a11b8daca9fe307fdfa))
 * **internal/tfjson:** lossless dynamic value conversion ([54b3900](https://github.com/SECOTRON/terraform-provider-httpclient/commit/54b39000a5404ae79c65e256bdb3a2e066183087))
-* **provider/object:** provider settings and httpsmith_object resource ([9983528](https://github.com/SECOTRON/terraform-provider-httpclient/commit/9983528b843ffa8e7d65bfb59160530b8526b10f))
+* **provider/object:** provider settings and httpclient_object resource ([9983528](https://github.com/SECOTRON/terraform-provider-httpclient/commit/9983528b843ffa8e7d65bfb59160530b8526b10f))
 * **provider/object:** write-only secrets and import ([b76ad25](https://github.com/SECOTRON/terraform-provider-httpclient/commit/b76ad25551a87d4d0c257dd7e2b319e589fef93e))
 * **provider/request:** data source and ephemeral request ([f1cdedb](https://github.com/SECOTRON/terraform-provider-httpclient/commit/f1cdedbe718b69178eae9ead4f14d68b97a1a42e))
 * **provider/request:** one-off requests and action ([246c838](https://github.com/SECOTRON/terraform-provider-httpclient/commit/246c838f8b7bcd2b634d6be782be07f85f180086))
