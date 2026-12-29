@@ -1,0 +1,3 @@
+# The default rules. Add only obviously fake test values to the allow-list.
+[extend]
+useDefault = true

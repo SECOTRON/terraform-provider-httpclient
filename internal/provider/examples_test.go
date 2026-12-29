@@ -20,14 +20,13 @@ var (
 // TestExamplesValidate checks every example and every hcl block of the guides
 // with the real command line tool. Undeclared variables are added.
 func TestExamplesValidate(t *testing.T) {
-	newCLI(t)
-	tofu := strings.Contains(os.Getenv("TF_ACC_TERRAFORM_PATH"), "tofu")
+	actions := newCLI(t).hasActions()
 	check := func(name, hcl string) {
 		hcl = "\n" + hcl
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if tofu && strings.Contains(hcl, "\naction \"") {
-				t.Skip("OpenTofu has no actions")
+			if !actions && strings.Contains(hcl, "\naction \"") {
+				t.Skip("this tool has no actions")
 			}
 			c := newCLI(t)
 			if !strings.Contains(hcl, `provider "httpclient"`) {

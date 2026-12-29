@@ -1,0 +1,51 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check [Troubleshooting](https://docs.secotron.eu/httpclient/operations/troubleshooting/) first.
+        **Never paste tokens, passwords, state files or plan files.** State holds everything in `body` and `captured`.
+  - type: input
+    id: version
+    attributes:
+      label: Provider version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: cli
+    attributes:
+      label: Terraform or OpenTofu version
+      description: First line of `terraform version` or `tofu version`
+      placeholder: OpenTofu v1.12.1
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: The smallest configuration that shows the problem. Replace host names, IDs and secrets.
+      render: terraform
+    validations:
+      required: true
+  - type: textarea
+    id: response
+    attributes:
+      label: What the API returns
+      description: An example response with made-up values, if the problem depends on it.
+      render: json
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Include the error or the plan. `TF_LOG_PROVIDER=DEBUG` output helps; check it before you paste it.
+    validations:
+      required: true

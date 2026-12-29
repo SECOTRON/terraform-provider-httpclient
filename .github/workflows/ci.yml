@@ -1,0 +1,438 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited] # edited: the title is checked
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# An explicit `shell: bash` adds pipefail, so `cmd | tee log` fails when cmd does.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Format
+        id: fmt
+        run: make fmt
+      - name: go.mod is tidy
+        id: tidy
+        if: ${{ !cancelled() }}
+        run: go mod tidy -diff
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        id: lint
+        if: ${{ !cancelled() }}
+        with:
+          version: v2.16.0
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.fmt.outcome }}
+          S1: ${{ steps.tidy.outcome }}
+          S2: ${{ steps.lint.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Lint\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'gofmt' "$S0"
+            check_row 'go mod tidy' "$S1"
+            check_row 'golangci-lint' "$S2"
+          } | summary
+
+  unit:
+    name: Unit tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Test with the race detector
+        id: test
+        run: go test -race ./... 2>&1 | tee test.log
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.test.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Unit tests\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'go test -race' "$S0"
+          } | summary
+          failed_details "$S0" 'go test output' test.log
+
+  acceptance:
+    name: Acceptance (${{ matrix.cli }} ${{ matrix.version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cli: terraform, version: "~1.11.0" }
+          - { cli: terraform, version: latest }
+          - { cli: tofu, version: "~1.11.0" }
+          - { cli: tofu, version: "~1.12.0" }
+          - { cli: tofu, version: "~1.13.0" }
+          - { cli: tofu, version: latest }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: matrix.cli == 'terraform'
+        with:
+          terraform_version: ${{ matrix.version }}
+          terraform_wrapper: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        if: matrix.cli == 'tofu'
+        with:
+          tofu_version: ${{ matrix.version }}
+          tofu_wrapper: false
+      - name: Acceptance tests
+        id: test
+        env:
+          TARGET: ${{ matrix.cli == 'tofu' && 'testacc-tofu' || 'testacc' }}
+        run: make "$TARGET" 2>&1 | tee test.log
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.test.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Acceptance tests\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'real CLI against a local test server' "$S0"
+          } | summary
+          failed_details "$S0" 'acceptance output' test.log
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: latest
+          terraform_wrapper: false
+      - name: Unit and acceptance tests with coverage
+        id: test
+        run: TF_ACC=1 go test -coverpkg=./... -coverprofile=coverage.out ./... 2>&1 | tee test.log
+      - name: Summary
+        if: always()
+        env:
+          TEST: ${{ steps.test.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Coverage\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'tests' "$TEST"
+            if [ -s coverage.out ]; then
+              printf '| total | %s |\n' "$(go tool cover -func=coverage.out | awk '/^total:/ { print $3 }')"
+            fi
+          } | summary
+          failed_details "$TEST" 'test output' test.log
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: latest
+          terraform_wrapper: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The reference is current and the guides are sound
+        id: docs
+        run: make docs-check 2>&1 | tee docs.log
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.docs.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Documentation\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'make docs-check' "$S0"
+          } | summary
+          failed_details "$S0" 'docs-check output' docs.log
+
+  vuln:
+    name: Known vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        id: vuln
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./... 2>&1 | tee vuln.log
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.vuln.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Known vulnerabilities\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'govulncheck' "$S0"
+          } | summary
+          failed_details "$S0" 'govulncheck output' vuln.log
+
+  licenses:
+    name: Licences
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Dependency licences
+        id: licenses
+        run: scripts/ci/check-licenses.sh 2>&1 | tee licenses.log
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.licenses.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Licences\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'allow-list' "$S0"
+          } | summary
+          failed_details "$S0" 'go-licenses output' licenses.log
+
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.7
+          install-only: true
+      - name: Configuration
+        id: check
+        run: goreleaser check
+      - name: Snapshot build of every platform
+        id: build
+        if: ${{ !cancelled() }}
+        run: make package 2>&1 | tee package.log
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.check.outcome }}
+          S1: ${{ steps.build.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Package\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'goreleaser check' "$S0"
+            check_row 'snapshot build and checksums' "$S1"
+          } | summary
+          failed_details "$S1" 'build output' package.log
+
+  shell:
+    name: Shell scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        id: shellcheck
+        run: shellcheck -x scripts/*/*.sh
+      - name: Commit check test
+        id: test
+        if: ${{ !cancelled() }}
+        run: bash scripts/ci/check-commits_test.sh
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.shellcheck.outcome }}
+          S1: ${{ steps.test.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Shell scripts\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'shellcheck' "$S0"
+            check_row 'check-commits_test.sh' "$S1"
+          } | summary
+
+  workflows:
+    name: Workflow security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with:
+          tool: zizmor
+      - name: Install actionlint (pinned release, checksum verified)
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          f="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$f"
+          echo "${ACTIONLINT_SHA256}  $f" | sha256sum -c -
+          tar -xzf "$f" actionlint && sudo install actionlint /usr/local/bin/ && rm -f "$f" actionlint
+      - name: actionlint
+        id: actionlint
+        run: actionlint 2>&1 | tee actionlint.log
+      - name: zizmor
+        id: zizmor
+        if: ${{ !cancelled() }}
+        run: zizmor --offline --format plain .github/workflows 2>&1 | tee zizmor.log
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.actionlint.outcome }}
+          S1: ${{ steps.zizmor.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Workflow security\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'actionlint' "$S0"
+            check_row 'zizmor' "$S1"
+          } | summary
+          failed_details "$S0" 'actionlint output' actionlint.log
+          failed_details "$S1" 'zizmor output' zizmor.log
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install gitleaks (pinned release, checksum verified)
+        env:
+          VERSION: 8.30.1
+        run: |
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_checksums.txt"
+          grep "linux_x64.tar.gz" "gitleaks_${VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "gitleaks_${VERSION}_linux_x64.tar.gz" gitleaks
+          sudo install gitleaks /usr/local/bin/ && rm -f gitleaks*
+      - name: Full history
+        id: scan
+        run: gitleaks git --redact --no-banner .
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.scan.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Secret scan\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'gitleaks, full history' "$S0"
+          } | summary
+
+  commits:
+    name: Commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Pull request title and every commit
+        id: commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          scripts/ci/check-commits.sh --subject "$TITLE"
+          scripts/ci/check-commits.sh "$BASE" "$HEAD"
+      - name: Summary
+        if: always()
+        env:
+          S0: ${{ steps.commits.outcome }}
+        run: |
+          . scripts/ci/summary.sh
+          {
+            printf '## Commit messages\n\n| Check | Result |\n| --- | --- |\n'
+            check_row 'Conventional Commits' "$S0"
+          } | summary
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [lint, unit, acceptance, coverage, docs, vuln, licenses, package, shell, workflows, secrets, commits, dependency-review]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS" > /dev/null

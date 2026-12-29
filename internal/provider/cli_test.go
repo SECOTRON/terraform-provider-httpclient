@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/hashicorp/go-version"
 )
 
 var buildProvider = sync.OnceValues(func() (string, error) {
@@ -68,7 +70,7 @@ func (c *cli) config(hcl string) {
 
 // run returns the combined output and whether the command succeeded.
 func (c *cli) run(args ...string) (string, bool) {
-	if args[0] != "state" {
+	if args[0] != "state" && args[0] != "version" {
 		args = append(args, "-no-color")
 	}
 	cmd := exec.Command(c.tool, args...)
@@ -84,4 +86,15 @@ func (c *cli) must(args ...string) string {
 		c.Fatalf("%s failed:\n%s", strings.Join(args, " "), out)
 	}
 	return out
+}
+
+// hasActions reports whether the tool is Terraform 1.14 or later.
+func (c *cli) hasActions() bool {
+	first, _, _ := strings.Cut(c.must("version"), "\n")
+	name, v, _ := strings.Cut(first, " v")
+	parsed, err := version.NewVersion(v)
+	if err != nil {
+		c.Fatalf("version %q: %v", first, err)
+	}
+	return name == "Terraform" && parsed.Core().GreaterThanOrEqual(version.Must(version.NewVersion("1.14.0")))
 }

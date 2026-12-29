@@ -6,3 +6,5 @@ bin/
 .terraform.lock.hcl
 coverage.out
 .DS_Store
+out/
+*.log
