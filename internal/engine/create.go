@@ -51,7 +51,7 @@ func (e *Engine) Create(ctx context.Context, o Object, secret Secret) Outcome {
 		return out
 	}
 	if o.Create.Poll != nil {
-		if err := e.poll(ctx, *o.Create.Poll, out.Captured, nil, c.secrets); err != nil {
+		if err := e.poll(ctx, *o.Create.Poll, out.Captured, nil, c); err != nil {
 			out.Err = fmt.Errorf("%w\n\n%s", err, untaint)
 			return out
 		}

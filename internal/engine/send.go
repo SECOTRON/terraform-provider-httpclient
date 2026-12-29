@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,7 @@ type call struct {
 	op      Op
 	request httpx.Request
 	secrets []string
+	hide    bool // never show the response
 }
 
 // prepare resolves every token of op, so that a missing value fails before
@@ -144,13 +146,17 @@ func (f *failure) Unwrap() error { return f.err }
 // fail describes a failed call, with secrets hidden.
 func (e *Engine) fail(c call, resp *httpx.Response, err error) error {
 	text := fmt.Sprintf("%s %s: %s", c.request.Method, c.request.Path, err)
+	secrets := c.secrets
 	if resp != nil {
 		text = fmt.Sprintf("%s %s returned status %d: %s", c.request.Method, c.request.Path, resp.Status, err)
-		if len(resp.Raw) > 0 && c.request.ResponseFormat != "base64" {
+		if c.hide {
+			secrets = append(slices.Clone(secrets), leaves(resp.Body)...)
+			text += "\n\nThe response is not shown, because it may hold secrets."
+		} else if len(resp.Raw) > 0 && c.request.ResponseFormat != "base64" {
 			text += "\n\nResponse: " + string(resp.Raw)
 		}
 	}
-	return &failure{e.client.Redact(text, c.secrets...), err}
+	return &failure{e.client.Redact(text, secrets...), err}
 }
 
 func (c call) expectedStatus(status int) bool {
@@ -164,6 +170,10 @@ func (c call) expectedStatus(status int) bool {
 func (e *Engine) check(c call, resp httpx.Response) error {
 	if !c.expectedStatus(resp.Status) {
 		return e.fail(c, &resp, errors.New("not a success status"))
+	}
+	if isHTML(resp) {
+		return e.fail(c, &resp, errors.New("the response is an HTML page, not JSON, which often means a login page or a wrong path; "+
+			"set response_format to text if this is the expected answer"))
 	}
 	if c.op.SuccessWhen == "" {
 		return nil
@@ -181,20 +191,23 @@ func (e *Engine) check(c call, resp httpx.Response) error {
 	return nil
 }
 
-// isAbsent reports whether resp says that the object does not exist. An
-// expression is only trusted on a response the API meant as an answer, so a
-// login or server error is never mistaken for a missing object.
-func (e *Engine) isAbsent(a Absent, c call, resp httpx.Response) (bool, error) {
-	statuses := a.Status
-	if len(statuses) == 0 && a.When == "" {
-		statuses = []int{404}
+func isHTML(resp httpx.Response) bool {
+	if resp.JSON {
+		return false
 	}
-	if slices.Contains(statuses, resp.Status) {
+	start := strings.ToLower(string(bytes.TrimSpace(resp.Raw[:min(len(resp.Raw), 512)])))
+	return strings.HasPrefix(start, "<!doctype html") || strings.HasPrefix(start, "<html") ||
+		strings.HasPrefix(start, "<") && strings.HasPrefix(resp.Headers["content-type"], "text/html")
+}
+
+// isAbsent reports whether the response to a read says that the object does not
+// exist. The expression is only used on success statuses: a rejected request
+// has another shape, in which any field may be missing.
+func (e *Engine) isAbsent(a Absent, c call, resp httpx.Response) (bool, error) {
+	if a.matchesStatus(resp.Status) {
 		return true, nil
 	}
-	s := resp.Status
-	answer := c.expectedStatus(s) || s >= 400 && s < 500 && s != 401 && s != 403 && s != 407 && s != 408 && s != 429
-	if a.When == "" || !answer || !resp.JSON {
+	if a.When == "" || !c.expectedStatus(resp.Status) || !resp.JSON {
 		return false, nil
 	}
 	absent, err := expr.EvalBool(a.When, resp.Body)
@@ -202,4 +215,11 @@ func (e *Engine) isAbsent(a Absent, c call, resp httpx.Response) (bool, error) {
 		return false, e.fail(c, &resp, fmt.Errorf("absent.when: %w", err))
 	}
 	return absent, nil
+}
+
+func (a Absent) matchesStatus(status int) bool {
+	if len(a.Status) == 0 && a.When == "" {
+		return status == 404
+	}
+	return slices.Contains(a.Status, status)
 }

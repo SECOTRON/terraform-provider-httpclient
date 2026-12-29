@@ -11,9 +11,10 @@ import (
 	"github.com/SECOTRON/terraform-provider-httpclient/internal/expr"
 )
 
-// poll repeats p until it reports success. With absent set, an absent object
-// also ends it.
-func (e *Engine) poll(ctx context.Context, p Poll, captured map[string]any, absent *Absent, secrets []string) error {
+// poll repeats p until it reports success, for the call from. With absent set,
+// an absent object also ends it. Its expression only applies without p.Until:
+// then the poll reads the object, otherwise its response may be of any shape.
+func (e *Engine) poll(ctx context.Context, p Poll, captured map[string]any, absent *Absent, from call) error {
 	if p.Method == "" {
 		p.Method = "GET"
 	}
@@ -27,14 +28,17 @@ func (e *Engine) poll(ctx context.Context, p Poll, captured map[string]any, abse
 	if err != nil {
 		return fmt.Errorf("poll: %w", err)
 	}
-	c.secrets = append(c.secrets, secrets...)
+	c.secrets, c.hide = append(c.secrets, from.secrets...), from.hide
 	deadline := e.now().Add(p.Timeout)
 	for {
 		resp, err := e.send(ctx, c)
 		if err != nil {
 			return err
 		}
-		if absent != nil {
+		if absent != nil && absent.matchesStatus(resp.Status) {
+			return nil
+		}
+		if absent != nil && p.Until == "" {
 			if gone, err := e.isAbsent(*absent, c, resp); gone || err != nil {
 				return err
 			}

@@ -109,3 +109,23 @@ func TestNoSecretLeak(t *testing.T) {
 		t.Error("a secret did not reach the API, so this test proves nothing")
 	}
 }
+
+func TestSecretResponsesStayOutOfErrors(t *testing.T) {
+	h, c := newHarness(t), newCLI(t)
+	h.answer("/key", `{"api_key":"planted-response-secret"}`)
+	for name, hcl := range map[string]string{
+		"data":      `data "httpclient_request" "t" { ARGS }`,
+		"resource":  `resource "httpclient_request" "t" { ARGS }`,
+		"ephemeral": `ephemeral "httpclient_request" "t" { ARGS }`,
+	} {
+		args := "\n  path = \"/key\"\n  select = \"wrong\"\n"
+		if name != "ephemeral" {
+			args += "  sensitive = true\n"
+		}
+		c.config(h.config(strings.Replace(hcl, " ARGS ", args, 1)))
+		out, ok := c.run("apply", "-auto-approve")
+		if ok || !strings.Contains(out, "select") || strings.Contains(out, "planted-response-secret") {
+			t.Errorf("%s: want an error without the response, got:\n%s", name, out)
+		}
+	}
+}

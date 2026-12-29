@@ -38,7 +38,7 @@ func (e *Engine) Update(ctx context.Context, o Object, secret Secret, write bool
 		return Outcome{Err: err}
 	}
 	if o.Update.Poll != nil {
-		if err := e.poll(ctx, *o.Update.Poll, o.Captured, nil, c.secrets); err != nil {
+		if err := e.poll(ctx, *o.Update.Poll, o.Captured, nil, c); err != nil {
 			return Outcome{Err: err}
 		}
 	}

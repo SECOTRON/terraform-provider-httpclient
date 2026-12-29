@@ -46,7 +46,8 @@ jobs:
         id: rp
         if: github.event_name == 'push'
         with:
-          # A token other than GITHUB_TOKEN lets the release PR trigger CI (optional secret).
+          # GitHub starts no workflows for a pull request opened with GITHUB_TOKEN, so the required
+          # CI gate would never report. RELEASE_TOKEN (see CONTRIBUTING.md) avoids that.
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json

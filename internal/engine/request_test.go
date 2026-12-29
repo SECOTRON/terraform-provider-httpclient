@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/SECOTRON/terraform-provider-httpclient/internal/fakeapi"
@@ -57,6 +58,29 @@ func TestRequestHidesCapturedOutput(t *testing.T) {
 	api.Handle("/close", answer(400, `cannot close short-lived-token`))
 	_, err := newEngine(t, api.URL).Request(ctx, Request{Op: Op{Method: "POST", Path: "/close"}, Captured: m{"output": m{"t": "short-lived-token"}}}, Secret{})
 	wantErr(t, err, "cannot close ***")
+}
+
+func TestHiddenRequestNeverShowsTheResponse(t *testing.T) {
+	const secret = "sk-planted-secret"
+	api := fakeapi.New(t)
+	e := newEngine(t, api.URL)
+	api.Handle("/x", answer(200, `{"key":"`+secret+`"}`))
+	api.Handle("/bad", answer(400, secret))
+	for name, r := range map[string]Request{
+		"select":      {Op: Op{Method: "GET", Path: "/x"}, Select: "nope"},
+		"success":     {Op: Op{Method: "GET", Path: "/x", SuccessWhen: "ok"}},
+		"not boolean": {Op: Op{Method: "GET", Path: "/x", SuccessWhen: "key"}},
+		"status":      {Op: Op{Method: "GET", Path: "/bad"}},
+		"page":        {Op: Op{Method: "GET", Path: "/x"}, Page: &Page{Next: "next"}},
+		"poll":        {Op: Op{Method: "GET", Path: "/x", Poll: &Poll{Op: Op{Path: "/bad"}, Until: "ok"}}},
+	} {
+		r.Hide = true
+		_, err := e.Request(ctx, r, Secret{})
+		wantErr(t, err, "not shown")
+		if err != nil && strings.Contains(err.Error(), secret) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
 }
 
 func TestRequestPoll(t *testing.T) {

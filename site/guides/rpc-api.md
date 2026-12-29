@@ -42,8 +42,11 @@ resource "httpclient_object" "registration" {
 ```
 
 - **`success_when`** must be `true`, or the request counts as failed. The error shows the response.
-- **`absent`** says how the API reports that an object does not exist. The default is status 404. Get this right first:
-  if the API answers 200 with an error, a deleted object would otherwise be an error rather than something to create.
+- **`absent`** says how the API reports that an object does not exist. The default is status 404. `when` is
+  only used on a success status. If the API reports a missing object with, say, status 422, set
+  `success_status = [200, 422]` in `read`. Match the exact message, not just a missing field, so that another error is
+  never taken for a missing object.
+- **A delete that fails** is an error, unless a read then shows that the object is already gone.
 - **`extra_body`** adds fields to one request without managing them.
 - **`capture` from `read`** finds the ID when the create response does not contain it.
 

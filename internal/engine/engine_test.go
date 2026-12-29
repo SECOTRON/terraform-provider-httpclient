@@ -199,6 +199,13 @@ func TestRead(t *testing.T) {
 			func(a *fakeapi.API, o *Object) { a.Fail("read", 99, 500); o.Read.Absent.When = "!name" }, false, []string{"500"}, nil},
 		{"absent expression cannot turn a login error into absence", restObject,
 			func(a *fakeapi.API, o *Object) { a.Fail("read", 99, 401); o.Read.Absent.When = "!name" }, false, []string{"401"}, nil},
+		{"absent expression cannot turn a rejected request into absence", restObject,
+			func(a *fakeapi.API, o *Object) { a.Fail("read", 99, 422); o.Read.Absent.When = "!name" }, false, []string{"422"}, nil},
+		{"absent expression on an error status that is listed", restObject, func(a *fakeapi.API, o *Object) {
+			a.Fail("read", 99, 422)
+			o.Read.Absent.When = "!name"
+			o.Read.SuccessStatus = []int{200, 422}
+		}, false, nil, nil},
 		{"recovers", restObject, func(a *fakeapi.API, _ *Object) { a.Fail("read", 1, 503) }, true, nil, m{"name": "a"}},
 		{"success_when false", restObject, func(_ *fakeapi.API, o *Object) { o.Read.SuccessWhen = "name == 'z'" }, false, []string{"success_when"}, nil},
 		{"select null", restObject, func(_ *fakeapi.API, o *Object) { o.Read.Select = "nope" }, false, []string{"select", "null"}, nil},

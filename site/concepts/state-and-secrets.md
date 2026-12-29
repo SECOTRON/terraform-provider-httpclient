@@ -24,6 +24,8 @@ A failed request shows the start of the response, because that is usually where 
 by `***`. The provider knows its own credentials, and during a create or update also `secret_body` and `secret_headers`.
 An API that repeats a secret field in a later read error would show it.
 
+For the ephemeral resource, and for a request with `sensitive = true`, errors do not show the response at all.
+
 ## Logs
 
 With `TF_LOG_PROVIDER=DEBUG`, the provider logs the method, host, path, status, duration and attempt of each request. It never logs

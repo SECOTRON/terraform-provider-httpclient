@@ -45,5 +45,10 @@ itself. [release-please](https://github.com/googleapis/release-please) derives t
 A change is breaking when it removes or renames an attribute, makes one required, changes a default, forces a replacement
 where there was none, changes the import ID, or raises the minimum Terraform or OpenTofu version.
 
+The release pull request must be opened with the repository secret `RELEASE_TOKEN`: a fine-grained token for this
+repository only, with read and write access to contents and pull requests. GitHub runs no checks on pull requests opened
+with the built-in token, so without it the required `CI gate` never reports. If the token has expired, close and reopen
+the pull request by hand to start the checks.
+
 To release, merge the open release pull request. The workflow builds, signs and attests the files before it publishes
 the release. A manual run of the Release workflow builds and signs without publishing.

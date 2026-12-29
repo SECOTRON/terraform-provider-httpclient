@@ -52,7 +52,7 @@ func (r *objectResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 					"absent": optObject("Which responses mean that the object does not exist. Default: status 404.", map[string]schema.Attribute{
 						"status": schema.ListAttribute{Optional: true, ElementType: types.Int64Type, MarkdownDescription: "Statuses that mean absent."},
 						"when": optString("JMESPath expression on the whole response body that is `true` when the object is absent. " +
-							"It is not used for 401, 403, 407, 408, 429 and 5xx, unless listed in `success_status`."),
+							"It is only used on a success status; to use it on another status, add that status to `success_status`."),
 					}),
 					"settle_timeout": optString("How long an absent object is read again after a write. Default `30s`."),
 				})),

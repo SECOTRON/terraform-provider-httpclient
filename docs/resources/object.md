@@ -303,7 +303,7 @@ Optional:
 Optional:
 
 - `status` (List of Number) Statuses that mean absent.
-- `when` (String) JMESPath expression on the whole response body that is `true` when the object is absent. It is not used for 401, 403, 407, 408, 429 and 5xx, unless listed in `success_status`.
+- `when` (String) JMESPath expression on the whole response body that is `true` when the object is absent. It is only used on a success status; to use it on another status, add that status to `success_status`.
 
 
 <a id="nestedatt--read--multipart"></a>

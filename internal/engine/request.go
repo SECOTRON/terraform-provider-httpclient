@@ -23,6 +23,7 @@ type Request struct {
 	Select   string
 	Captured map[string]any
 	Safe     bool // the call can be repeated without harm
+	Hide     bool // never show the response in errors
 	Page     *Page
 }
 
@@ -50,6 +51,7 @@ func (e *Engine) Request(ctx context.Context, r Request, secret Secret) (Result,
 	}
 	// What a renew or close call was given may be a token, so never show it.
 	c.secrets = append(c.secrets, leaves(r.Captured)...)
+	c.hide = r.Hide
 	out, resp, err := e.call(ctx, c, r.Select)
 	if err != nil {
 		return Result{}, err
@@ -60,7 +62,7 @@ func (e *Engine) Request(ctx context.Context, r Request, secret Secret) (Result,
 		}
 	}
 	if r.Poll != nil {
-		if err := e.poll(ctx, *r.Poll, map[string]any{"output": out.Output}, nil, c.secrets); err != nil {
+		if err := e.poll(ctx, *r.Poll, map[string]any{"output": out.Output}, nil, c); err != nil {
 			return out, err
 		}
 	}

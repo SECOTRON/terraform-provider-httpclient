@@ -40,6 +40,17 @@ The expression found nothing in the response, so a request that needs the value 
 expression against a real response. Changing a `read` capture reads the object again. A `created` capture cannot be
 filled in later.
 
+## "The response is an HTML page"
+
+The address is probably wrong, or a login page or proxy answered in place of the API. If the API really answers with
+HTML, set `response_format = "text"` on that request.
+
+## Every apply replaces the object
+
+A field in `replace_on` that the API never returns, or returns in another form, looks changed every time. The provider
+warns about it after the create. Add the field to `ignore_drift`; changing it in the configuration still replaces the
+object.
+
 ## Too many requests
 
 Status 429 is retried, and `Retry-After` is respected up to `retry.max_wait`. If that is not enough, set

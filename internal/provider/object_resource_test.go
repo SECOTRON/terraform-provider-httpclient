@@ -345,3 +345,15 @@ func TestAccObject_LocationOnly(t *testing.T) {
 		t.Errorf("%d updates, %d left", h.sent("update"), h.api.Len())
 	}
 }
+
+// A replace_on field that the API never returns must not replace the object on
+// every apply once it is in ignore_drift, but a real change still must.
+func TestAccObject_ReplaceOnFieldNotReturned(t *testing.T) {
+	h := newHarness(t)
+	hcl := func(zone string) string {
+		return strings.Replace(rest(`{ name = "a", zone = "`+zone+`" }`, "replace_on = [\"zone\"]\n  ignore_drift = [\"zone\"]"),
+			`read    = {`, `read    = { select = "{name: name}",`, 1)
+	}
+	h.run(h.apply(hcl("x"), nil), h.apply(hcl("x"), nil, does(plancheck.ResourceActionNoop)),
+		h.apply(hcl("y"), nil, does(plancheck.ResourceActionReplace)))
+}

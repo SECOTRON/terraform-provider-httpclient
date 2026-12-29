@@ -71,7 +71,7 @@ func (d *requestDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	f := newFields(config, &resp.Diagnostics)
 	r := f.call("GET")
-	r.Safe = true
+	r.Safe, r.Hide = true, f.boolean("sensitive")
 	if page, ok := f.object("paginate"); ok {
 		r.Page = &engine.Page{Next: page.str("next"), Param: page.str("param"), MaxPages: page.integer("max_pages")}
 	}

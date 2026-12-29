@@ -30,7 +30,8 @@ resource "httpclient_object" "cluster" {
 
 - `until` ends the wait. `fail_when` stops it with an error. Without `fail_when`, a failed job is only noticed when
   `timeout` passes.
-- For `delete`, `until` is optional: the wait also ends when the object is absent, as described by `read.absent`.
+- For `delete`, `until` is optional: without it, poll the object itself, and the wait ends when it is absent
+  as described by `read.absent`.
 - In a `poll`, `timeout` limits the whole wait. Elsewhere it limits one attempt.
 
 If waiting for a create fails, the object is saved as tainted, so the next apply replaces it. If it turns out to be

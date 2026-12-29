@@ -103,7 +103,7 @@ func (e *requestEphemeral) Open(ctx context.Context, req ephemeral.OpenRequest, 
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	f := newFields(config, &resp.Diagnostics)
 	r, l := f.call("GET"), f.lease()
-	r.Safe = true
+	r.Safe, r.Hide = true, true
 	if resp.Diagnostics.HasError() || !e.data.ready(&resp.Diagnostics) {
 		return
 	}
@@ -151,7 +151,7 @@ func (e *requestEphemeral) follow(ctx context.Context, op *engine.Op, l lease, d
 	if op == nil || diags.HasError() || !e.data.ready(diags) {
 		return
 	}
-	if _, err := e.data.Engine.Request(ctx, engine.Request{Op: *op, Captured: map[string]any{"output": l.Output}, Safe: true}, engine.Secret{Body: nil}); err != nil {
+	if _, err := e.data.Engine.Request(ctx, engine.Request{Op: *op, Captured: map[string]any{"output": l.Output}, Safe: true, Hide: true}, engine.Secret{}); err != nil {
 		diags.AddError(fmt.Sprintf("The %s request failed", what), err.Error())
 	}
 }

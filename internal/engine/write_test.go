@@ -129,7 +129,7 @@ func TestDelete(t *testing.T) {
 		{"deletes", restObject, func(*fakeapi.API, *Object) {}, nil, 0},
 		{"rpc", rpcObject, func(*fakeapi.API, *Object) {}, nil, 0},
 		{"already gone", restObject, func(a *fakeapi.API, _ *Object) { a.Delete("1") }, nil, 0},
-		{"rpc already gone", rpcObject, func(a *fakeapi.API, _ *Object) { a.Delete("a.example") }, nil, 0},
+		{"rpc already gone, as a read confirms", rpcObject, func(a *fakeapi.API, _ *Object) { a.Delete("a.example") }, nil, 1},
 		{"refused", rpcObject, func(a *fakeapi.API, _ *Object) { a.FailWith("delete", 1, 200, `{"Success":false,"Message":"in use"}`) }, []string{"in use"}, 0},
 		{"retries", restObject, func(a *fakeapi.API, _ *Object) { a.Fail("delete", 2, 503) }, nil, 0},
 		{"polls until absent", restObject, func(a *fakeapi.API, o *Object) {
@@ -153,6 +153,68 @@ func TestDelete(t *testing.T) {
 				t.Errorf("%v, %d left, %d reads", err, api.Len(), len(api.Requests("read")))
 			}
 		})
+	}
+}
+
+// The response to a delete has another shape than the response to a read, so
+// read.absent.when must not be applied to it.
+func TestDeleteRefusedIsNeverAbsent(t *testing.T) {
+	for name, c := range map[string]struct {
+		when, body string
+		status     int
+	}{
+		"success flag":      {"Success == `false`", `{"Success":false,"Message":"not allowed"}`, 200},
+		"missing field":     {"name == null", `{"Success":false,"Message":"not allowed"}`, 200},
+		"client error":      {"items[0] == null && name == null", `{"error":"not allowed"}`, 409},
+		"wrong delete path": {"name == null", `{"error":"not allowed"}`, 404},
+	} {
+		t.Run(name, func(t *testing.T) {
+			api, e, o := created(t, restObject())
+			o.Read.Absent.When = c.when
+			o.Delete.SuccessWhen = "Success"
+			api.FailWith("delete", 9, c.status, c.body)
+			wantErr(t, e.Delete(ctx, o), "not allowed")
+			if api.Len() != 1 {
+				t.Error("the object should still exist")
+			}
+		})
+	}
+	t.Run("an expression that only fits a read does not break a good delete", func(t *testing.T) {
+		_, e, o := created(t, restObject())
+		o.Read.Absent.When = "length(items) == `0`"
+		if err := e.Delete(ctx, o); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Run("a job poll", func(t *testing.T) {
+		api, e, o := created(t, restObject())
+		o.Read.Absent.When = "name == null"
+		o.Delete.Poll = &Poll{Op: Op{Path: "/jobs/1"}, Until: "state == 'done'", FailWhen: "state == 'failed'"}
+		api.FailWith("job", 9, 200, `{"state":"failed"}`)
+		wantErr(t, e.Delete(ctx, o), "fail_when")
+	})
+}
+
+func TestWritesRejectHTML(t *testing.T) {
+	const page = "<!DOCTYPE html><html>Please sign in</html>"
+	api, e, o := created(t, restObject())
+	api.FailWith("delete", 1, 200, page)
+	wantErr(t, e.Delete(ctx, o), "HTML", "response_format")
+	api.FailWith("update", 1, 200, page)
+	if got := e.Update(ctx, o, Secret{}, true); got.Save {
+		t.Error("saved")
+	} else {
+		wantErr(t, got.Err, "HTML")
+	}
+	api.FailWith("create", 1, 200, page)
+	if got := e.Create(ctx, o, Secret{}); got.Save {
+		t.Error("saved")
+	} else {
+		wantErr(t, got.Err, "HTML", "may exist")
+	}
+	api.FailWith("update", 1, 200, "OK")
+	if got := e.Update(ctx, o, Secret{}, true); got.Err != nil {
+		t.Errorf("plain text is a valid answer to a write: %v", got.Err)
 	}
 }
 

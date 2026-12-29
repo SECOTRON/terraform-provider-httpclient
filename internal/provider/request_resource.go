@@ -108,6 +108,7 @@ func (r *requestResource) Create(ctx context.Context, req resource.CreateRequest
 	f := newFields(plan, &resp.Diagnostics)
 	call := f.call("POST")
 	call.Safe = slices.Contains([]string{"GET", "HEAD"}, call.Method)
+	call.Hide = f.boolean("sensitive")
 	secret := newFields(config, &resp.Diagnostics).secret()
 	if resp.Diagnostics.HasError() || !r.data.ready(&resp.Diagnostics) {
 		return
@@ -149,7 +150,7 @@ func (r *requestResource) Delete(ctx context.Context, req resource.DeleteRequest
 	if f.boolean("sensitive") {
 		output = f.json("sensitive_output")
 	}
-	call := engine.Request{Op: op.operation("DELETE"), Captured: map[string]any{"output": output}, Safe: true}
+	call := engine.Request{Op: op.operation("DELETE"), Captured: map[string]any{"output": output}, Safe: true, Hide: f.boolean("sensitive")}
 	if resp.Diagnostics.HasError() || !r.data.ready(&resp.Diagnostics) {
 		return
 	}

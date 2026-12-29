@@ -28,14 +28,21 @@ func (e *Engine) Delete(ctx context.Context, o Object) error {
 	if err != nil {
 		return err
 	}
-	if gone, err := e.isAbsent(absent, c, resp); gone || err != nil {
-		return err
+	if absent.matchesStatus(resp.Status) {
+		return nil
 	}
 	if err := e.check(c, resp); err != nil {
+		// absent.when describes the response to a read, so only a read can tell
+		// whether the delete failed because the object is already gone.
+		if absent.When != "" {
+			if _, gone, readErr := e.fetch(ctx, *o.Read, o.Captured, c.secrets); readErr == nil && gone {
+				return nil
+			}
+		}
 		return err
 	}
 	if o.Delete.Poll != nil {
-		return e.poll(ctx, *o.Delete.Poll, o.Captured, &absent, c.secrets)
+		return e.poll(ctx, *o.Delete.Poll, o.Captured, &absent, c)
 	}
 	return nil
 }

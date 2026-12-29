@@ -8,7 +8,7 @@ authorities. This example manages such a registration.
 
 > **Not yet verified against a live EZCA tenant.** The requests follow EZCA's public API description. How EZCA reports a
 > domain that does not exist is not documented there, so check `absent` before relying on it: read a domain that is not
-> registered, and describe that response.
+> registered, and match its exact message with `when`.
 
 ```hcl
 provider "httpclient" {
