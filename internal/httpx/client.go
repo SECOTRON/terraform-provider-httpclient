@@ -112,7 +112,7 @@ func New(cfg Config) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{cfg: cfg, base: strings.TrimRight(cfg.BaseURL, "/"), now: time.Now, sleep: sleep}
+	c := &Client{cfg: cfg, base: strings.TrimRight(cfg.BaseURL, "/"), now: time.Now, sleep: Sleep}
 	c.http = &http.Client{Transport: transport, CheckRedirect: checkRedirect}
 	if d := cfg.Auth.Digest; d != nil {
 		c.http.Transport = newDigest(*d, u.Host, transport)

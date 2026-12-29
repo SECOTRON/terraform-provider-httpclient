@@ -94,7 +94,7 @@ func Expand(v any, captured map[string]any) (any, error) {
 		if len(parts) == 1 && parts[0].name != "" {
 			return lookup(parts[0].name, captured)
 		}
-		return render(parts, captured, func(_, s string) (string, error) { return s, nil })
+		return ExpandString(v, captured)
 	case []any:
 		out := make([]any, len(v))
 		for i, e := range v {
@@ -117,6 +117,15 @@ func Expand(v any, captured map[string]any) (any, error) {
 		return out, nil
 	}
 	return v, nil
+}
+
+// ExpandString is Expand for a string that must stay a string.
+func ExpandString(s string, captured map[string]any) (string, error) {
+	parts, err := parse(s)
+	if err != nil {
+		return "", err
+	}
+	return render(parts, captured, func(_, v string) (string, error) { return v, nil })
 }
 
 // ExpandPath replaces tokens in a URL path and escapes the captured values. It

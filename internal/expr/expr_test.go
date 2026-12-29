@@ -95,6 +95,12 @@ func TestExpand(t *testing.T) {
 	}
 }
 
+func TestExpandString(t *testing.T) {
+	if got, err := ExpandString("{captured.id}", m{"id": json.Number("7")}); err != nil || got != "7" {
+		t.Errorf("%q %v", got, err)
+	}
+}
+
 func TestExpandErrors(t *testing.T) {
 	if _, err := Expand("{captured.id}", m{"id": nil}); !errors.Is(err, ErrNullCapture) {
 		t.Errorf("null: %v", err)
