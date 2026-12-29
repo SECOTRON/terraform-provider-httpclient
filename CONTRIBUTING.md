@@ -11,7 +11,8 @@ real CLI against a test server inside the test process.
 | --- | --- |
 | `make check` | Formatting, linters and unit tests |
 | `make testacc`, `make testacc-tofu` | Acceptance tests with Terraform and OpenTofu |
-| `make docs-check` | Rebuilds `docs/` and checks `site/` |
+| `make docs-check` | Rebuilds `docs/` and checks `website/` |
+| `make diagrams` | Exports the diagrams in `website/diagrams/` (needs the draw.io desktop application) |
 | `make package` | Builds every platform into `out/` (needs GoReleaser) |
 
 | Folder | Content |
@@ -22,12 +23,25 @@ real CLI against a test server inside the test process.
 | `internal/engine` | Create, read, update and delete, without Terraform types |
 | `internal/provider` | Schemas, plans and state |
 | `internal/fakeapi` | The API that the tests talk to |
-| `docs`, `site` | Generated reference; guides for docs.secotron.eu |
+| `docs`, `website` | Generated reference; guides for docs.secotron.eu |
 
 Write the test first and see it fail. A change in behaviour needs an acceptance test.
 
 **Do not port code from TerraCurl or other providers.** This provider was written independently. Describing behaviour is
 fine; copying source is not.
+
+## Guides and diagrams
+
+The guides in `website/` follow the other products on docs.secotron.eu. Keep a page short: one sentence, a diagram if
+there is a flow or a decision, one example, then a table. Attributes are described in the generated reference, not here.
+
+A diagram is one `website/diagrams/<name>.drawio`. Draw only its `dark` page, in the colours listed in
+`scripts/diagrams.py`, then run `make diagrams` and show both versions:
+
+```md
+![What the diagram says](../diagrams/<name>.light.svg#gh-light-mode-only)
+![What the diagram says](../diagrams/<name>.dark.svg#gh-dark-mode-only)
+```
 
 ## Commits and releases
 

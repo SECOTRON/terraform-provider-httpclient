@@ -1,13 +1,13 @@
 name: Docs site rebuild
 
-# site/ is the source of docs.secotron.eu/httpclient. When it changes on main, ask the portal
+# website/ is the source of docs.secotron.eu/httpclient. When it changes on main, ask the portal
 # (SECOTRON/docs) to rebuild now instead of at its daily fallback build.
 # Secret DOCS_DISPATCH_TOKEN: fine-grained token, resource owner SECOTRON, repository
 # SECOTRON/docs only, permission Contents: read and write (needed for repository_dispatch).
 on:
   push:
     branches: [main]
-    paths: ['site/**']
+    paths: ['website/**']
   workflow_dispatch:
 
 permissions: {}

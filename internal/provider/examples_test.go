@@ -52,7 +52,7 @@ func TestExamplesValidate(t *testing.T) {
 		})
 	}
 	found := 0
-	for _, root := range []string{"../../examples", "../../site", "../../README.md"} {
+	for _, root := range []string{"../../examples", "../../website", "../../README.md"} {
 		err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
