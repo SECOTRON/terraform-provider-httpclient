@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -37,6 +38,8 @@ type Config struct {
 	TLS           TLS
 	Retry         Retry
 	UserAgent     string
+	// OnAttempt, when set, is called after every attempt.
+	OnAttempt func(context.Context, AttemptLog)
 }
 
 // Request is one API call. Safe marks calls that can be repeated without harm.
@@ -77,6 +80,12 @@ type Client struct {
 	http *http.Client
 	auth authenticator
 	slot chan struct{}
+
+	now   func() time.Time
+	sleep func(context.Context, time.Duration) error
+
+	mu      sync.Mutex
+	learned map[string][]string
 }
 
 // New checks cfg and returns a client. It sends nothing.
@@ -99,9 +108,9 @@ func New(cfg Config) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{cfg: cfg, base: strings.TrimRight(cfg.BaseURL, "/")}
+	c := &Client{cfg: cfg, base: strings.TrimRight(cfg.BaseURL, "/"), now: time.Now, sleep: sleep}
 	c.http = &http.Client{Transport: transport, CheckRedirect: checkRedirect}
-	if c.auth, err = newAuthenticator(cfg, transport); err != nil {
+	if c.auth, err = c.newAuthenticator(transport); err != nil {
 		return nil, err
 	}
 	if cfg.MaxConcurrent > 0 {
@@ -131,13 +140,28 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// Do sends r and returns the response. Any status is a response, not an error.
+// Do sends r, repeating it when that is safe, and returns the last response. Any status is a response, not an error.
 func (c *Client) Do(ctx context.Context, r Request) (Response, error) {
 	target, err := c.url(r)
 	if err != nil {
 		return Response{}, err
 	}
-	return c.attempt(ctx, r, target)
+	retry := c.cfg.Retry.withDefaults()
+	for n := 1; ; n++ {
+		start := c.now()
+		resp, err := c.attempt(ctx, r, target)
+		if c.cfg.OnAttempt != nil {
+			c.cfg.OnAttempt(ctx, AttemptLog{Method: r.Method, Host: target.Host, Path: target.Path,
+				Status: resp.Status, Attempt: n, Duration: c.now().Sub(start)})
+		}
+		again, wait := c.again(r, retry, resp, err, n)
+		if !again || ctx.Err() != nil {
+			return resp, err
+		}
+		if err := c.sleep(ctx, wait); err != nil {
+			return Response{}, &TransportError{Sent: false, Err: err}
+		}
+	}
 }
 
 var absolute = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*:)?//`)

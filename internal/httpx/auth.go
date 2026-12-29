@@ -37,8 +37,8 @@ type authFunc func(req *http.Request, body []byte) error
 
 func (f authFunc) authorize(req *http.Request, body []byte) error { return f(req, body) }
 
-func newAuthenticator(cfg Config, transport http.RoundTripper) (authenticator, error) {
-	a := cfg.Auth
+func (c *Client) newAuthenticator(transport http.RoundTripper) (authenticator, error) {
+	a := c.cfg.Auth
 	count := 0
 	for _, set := range []bool{a.BearerToken != "", a.Basic != nil, a.OAuth2 != nil} {
 		if set {
@@ -64,13 +64,14 @@ func newAuthenticator(cfg Config, transport http.RoundTripper) (authenticator, e
 			TokenURL: a.OAuth2.TokenURL, ClientID: a.OAuth2.ClientID, ClientSecret: a.OAuth2.ClientSecret, Scopes: a.OAuth2.Scopes,
 		}
 		// The source outlives single requests, so it cannot use their context.
-		ctx := context.WithValue(context.Background(), oauth2.HTTPClient, &http.Client{Transport: transport, Timeout: cfg.Timeout})
+		ctx := context.WithValue(context.Background(), oauth2.HTTPClient, &http.Client{Transport: transport, Timeout: c.cfg.Timeout})
 		source := grant.TokenSource(ctx)
 		return authFunc(func(req *http.Request, _ []byte) error {
 			token, err := source.Token()
 			if err != nil {
 				return fmt.Errorf("getting an OAuth2 token: %w", cleanError(err))
 			}
+			c.remember("oauth2", token.AccessToken)
 			token.SetAuthHeader(req)
 			return nil
 		}), nil
