@@ -1,0 +1,11 @@
+{
+  "$comment": "Sidebar of the HTTP Client section on docs.secotron.eu. Slugs are relative to site/, without .md. Every page must be listed; make docs-check verifies this.",
+  "label": "HTTP Client provider",
+  "items": [
+    { "label": "Get started", "items": [{ "label": "Overview", "slug": "index" }, "get-started/install", "get-started/quickstart"] },
+    { "label": "Guides", "items": ["guides/rest-object", "guides/rpc-api", "guides/async", "guides/authentication", "guides/import", "guides/ezca"] },
+    { "label": "Concepts", "items": ["concepts/state-and-secrets", "concepts/drift-and-lists"] },
+    { "label": "Operations", "items": ["operations/troubleshooting"] },
+    { "label": "Reference", "items": ["reference/terracurl"] }
+  ]
+}

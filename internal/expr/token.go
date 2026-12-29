@@ -194,3 +194,19 @@ func ValidateTokens(v any, names []string) error {
 	}
 	return nil
 }
+
+var onlyToken = regexp.MustCompile(`^\{captured\.([^{}]+)\}$`)
+
+// Link returns the captured value when s is a single token and the value is a
+// URL or an absolute path, such as a Location header. Otherwise it returns "".
+func Link(s string, captured map[string]any) string {
+	m := onlyToken.FindStringSubmatch(s)
+	if m == nil {
+		return ""
+	}
+	v, _ := captured[m[1]].(string)
+	if strings.HasPrefix(v, "/") || strings.HasPrefix(v, "http://") || strings.HasPrefix(v, "https://") {
+		return v
+	}
+	return ""
+}

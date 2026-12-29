@@ -333,3 +333,15 @@ func TestAccObject_Validation(t *testing.T) {
 		})
 	}
 }
+
+func TestAccObject_LocationOnly(t *testing.T) {
+	h := newHarness(t)
+	hcl := func(name string) string {
+		return strings.NewReplacer(`"created.id"`, `"created_headers.location"`, `"/objects/{captured.id}"`, `"{captured.id}"`).
+			Replace(rest(`{ name = "`+name+`" }`, ""))
+	}
+	h.run(h.apply(hcl("a"), nil), h.apply(hcl("b"), nil, does(plancheck.ResourceActionUpdate)))
+	if h.sent("update") != 1 || h.api.Len() != 0 {
+		t.Errorf("%d updates, %d left", h.sent("update"), h.api.Len())
+	}
+}

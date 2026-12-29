@@ -1,0 +1,20 @@
+---
+page_title: "HTTP Client Provider"
+description: |-
+  {{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# HTTP Client Provider
+
+{{ .Description | trimspace }}
+
+Start with the [quick start](https://docs.secotron.eu/httpclient/get-started/quickstart/). The guides also cover
+[authentication](https://docs.secotron.eu/httpclient/guides/authentication/),
+[APIs that are not REST](https://docs.secotron.eu/httpclient/guides/rpc-api/) and
+[what is stored in state](https://docs.secotron.eu/httpclient/concepts/state-and-secrets/).
+
+## Example Usage
+
+{{ tffile "examples/provider/provider.tf" }}
+
+{{ .SchemaMarkdown | trimspace }}

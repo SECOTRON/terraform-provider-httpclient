@@ -22,7 +22,7 @@ import (
 func requestAttributes(defaultMethod string, extra map[string]schema.Attribute) map[string]schema.Attribute {
 	out := map[string]schema.Attribute{
 		"method":  optString("HTTP method. Default `" + defaultMethod + "`."),
-		"path":    reqString("Path appended to `base_url`. Captured values are URL-escaped."),
+		"path":    reqString("Path appended to `base_url`. Captured values are URL-escaped. A path that is only a token, such as `{captured.location}`, may also hold a link on the same host."),
 		"query":   optStringMap("Query parameters."),
 		"headers": headersAttribute("Headers for this request. They are stored in state; put credentials in the provider's `auth` or `headers`."),
 		"text":    optString("Send this text instead of JSON. Set `Content-Type` in `headers`; the default is `text/plain`."),

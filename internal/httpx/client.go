@@ -53,6 +53,9 @@ type Request struct {
 	Timeout        time.Duration // overrides Config.Timeout when set
 	Retry          *Retry        // overrides Config.Retry when set
 
+	// Link replaces Path. It is a URL or an absolute path on the host of the base URL.
+	Link string
+
 	target *url.URL // set by Follow, in place of Path and Query
 }
 
@@ -186,20 +189,55 @@ func (c *Client) Follow(r Request, link string) (Request, error) {
 	if err != nil {
 		return r, err
 	}
-	to, err := from.Parse(link)
+	to, err := sameHost(from, link)
 	if err != nil {
-		return r, errors.New("the link is not a valid URL")
-	}
-	if to.Scheme != from.Scheme || to.Host != from.Host {
-		return r, fmt.Errorf("the link points to another host (%s)", to.Host)
+		return r, err
 	}
 	r.target, r.Path, r.Query = to, to.EscapedPath(), nil
 	return r, nil
 }
 
+func sameHost(from *url.URL, link string) (*url.URL, error) {
+	to, err := from.Parse(link)
+	if err != nil {
+		return nil, errors.New("the link is not a valid URL")
+	}
+	if to.Scheme != from.Scheme || to.Host != from.Host {
+		return nil, fmt.Errorf("the link points to another host (%s)", to.Host)
+	}
+	to.User, to.Fragment, to.RawFragment = nil, "", ""
+	return to, nil
+}
+
+func addQuery(u *url.URL, query map[string]string) {
+	if len(query) == 0 {
+		return
+	}
+	q := u.Query()
+	for k, v := range query {
+		q.Set(k, v)
+	}
+	u.RawQuery = q.Encode()
+}
+
 func (c *Client) url(r Request) (*url.URL, error) {
 	if r.target != nil {
 		return r.target, nil
+	}
+	if r.Link != "" {
+		base, err := url.Parse(c.base)
+		if err != nil {
+			return nil, errors.New("base_url is not a valid URL")
+		}
+		u, err := sameHost(base, r.Link)
+		if err != nil {
+			return nil, err
+		}
+		if strings.Trim(u.Path, "/") == "" {
+			return nil, errors.New("the link does not name an object")
+		}
+		addQuery(u, r.Query)
+		return u, nil
 	}
 	if absolute.MatchString(r.Path) {
 		return nil, fmt.Errorf("path %q must be relative to the base URL", r.Path)
@@ -215,13 +253,7 @@ func (c *Client) url(r Request) (*url.URL, error) {
 	if err != nil {
 		return nil, fmt.Errorf("path %q is not valid in a URL", r.Path)
 	}
-	if len(r.Query) > 0 {
-		q := u.Query()
-		for k, v := range r.Query {
-			q.Set(k, v)
-		}
-		u.RawQuery = q.Encode()
-	}
+	addQuery(u, r.Query)
 	return u, nil
 }
 

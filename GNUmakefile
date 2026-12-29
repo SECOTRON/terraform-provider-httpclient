@@ -1,4 +1,4 @@
-.PHONY: build test testacc testacc-tofu lint fmt check
+.PHONY: build test testacc testacc-tofu lint fmt check generate docs-check
 
 build:
 	go build ./...
@@ -21,3 +21,11 @@ lint:
 	golangci-lint run
 
 check: fmt lint test
+
+generate:
+	cd tools && go generate -tags generate ./...
+
+docs-check: generate
+	@test -z "$$(git status --porcelain docs/index.md docs/resources docs/data-sources docs/ephemeral-resources docs/actions examples)" || \
+		{ git --no-pager diff -- docs examples; echo "run make generate and commit the result"; exit 1; }
+	node scripts/ci/check-site.mjs

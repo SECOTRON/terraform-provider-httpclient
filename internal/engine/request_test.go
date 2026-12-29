@@ -128,3 +128,32 @@ func TestPagination(t *testing.T) {
 	_, err = e.Request(ctx, Request{Op: Op{Method: "GET", Path: "/abs"}, Page: &Page{Next: "next"}}, Secret{})
 	wantErr(t, err, "list")
 }
+
+func TestCapturedLink(t *testing.T) {
+	api := fakeapi.New(t)
+	e := newEngine(t, api.URL+"/v1")
+	api.Handle("/v1/things/7", answer(200, `{}`))
+	for _, link := range []string{"/v1/things/7", api.URL + "/v1/things/7"} {
+		api.Forget()
+		r := Request{Op: Op{Method: "GET", Path: "{captured.self}", Query: map[string]string{"full": "1"}}, Captured: m{"self": link}}
+		if _, err := e.Request(ctx, r, Secret{}); err != nil {
+			t.Fatalf("%s: %v", link, err)
+		}
+		if got := api.Requests("/v1/things/7"); len(got) != 1 || got[0].Query.Get("full") != "1" {
+			t.Errorf("%s: %+v", link, got)
+		}
+	}
+	for link, want := range map[string]string{"https://evil.example/x": "another host", "//evil.example/x": "another host", "/": "does not name an object", api.URL: "does not name an object"} {
+		api.Forget()
+		_, err := e.Request(ctx, Request{Op: Op{Method: "DELETE", Path: "{captured.self}"}, Captured: m{"self": link}}, Secret{})
+		wantErr(t, err, want)
+		if len(api.Requests()) != 0 {
+			t.Errorf("%s: a request was sent", link)
+		}
+	}
+	// A token beside other text is one escaped segment, as before.
+	api.Handle("/v1/a//b", answer(500, ``))
+	if _, err := e.Request(ctx, Request{Op: Op{Method: "GET", Path: "/a/{captured.self}"}, Captured: m{"self": "/b"}}, Secret{}); err == nil {
+		t.Error("want an error for the unknown object")
+	}
+}

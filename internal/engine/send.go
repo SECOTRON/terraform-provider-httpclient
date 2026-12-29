@@ -32,6 +32,7 @@ func prepare(op Op, body any, captured map[string]any, secret Secret, safe bool)
 	if c.request.Path, err = expr.ExpandPath(op.Path, captured); err != nil {
 		return c, fmt.Errorf("path: %w", err)
 	}
+	c.request.Link = expr.Link(op.Path, captured)
 	if c.request.Query, err = expandStrings(op.Query, captured); err != nil {
 		return c, fmt.Errorf("query: %w", err)
 	}
