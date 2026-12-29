@@ -5,6 +5,7 @@ package engine
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -192,6 +193,54 @@ func TestDeleteRefusedIsNeverAbsent(t *testing.T) {
 		o.Delete.Poll = &Poll{Op: Op{Path: "/jobs/1"}, Until: "state == 'done'", FailWhen: "state == 'failed'"}
 		api.FailWith("job", 9, 200, `{"state":"failed"}`)
 		wantErr(t, e.Delete(ctx, o), "fail_when")
+	})
+}
+
+// read.absent.status describes a read. A delete that fails with the same status
+// has not deleted anything.
+func TestDeleteIgnoresOtherAbsentStatuses(t *testing.T) {
+	for _, status := range []int{400, 500} {
+		t.Run(fmt.Sprintf("failed delete %d", status), func(t *testing.T) {
+			api, e, o := created(t, restObject())
+			o.Read.Absent.Status = []int{status}
+			api.FailWith("delete", 99, status, "")
+			wantErr(t, e.Delete(ctx, o), fmt.Sprint(status))
+			if api.Len() != 1 {
+				t.Error("the object should still exist")
+			}
+		})
+	}
+	t.Run("an outage does not confirm a delete", func(t *testing.T) {
+		api, e, o := created(t, restObject())
+		o.Read.Absent.Status = []int{500}
+		api.FailWith("delete", 99, 500, "")
+		api.FailWith("read", 99, 500, "")
+		wantErr(t, e.Delete(ctx, o), "500")
+	})
+	t.Run("a job that fails", func(t *testing.T) {
+		api, e, o := created(t, restObject())
+		o.Read.Absent.Status = []int{500}
+		o.Delete.Poll = &Poll{Op: Op{Path: "/jobs/1"}, Until: "state == 'done'"}
+		api.FailWith("job", 99, 500, "")
+		wantErr(t, e.Delete(ctx, o), "500")
+	})
+	t.Run("a poll of the object itself ends", func(t *testing.T) {
+		api, e, o := created(t, restObject())
+		o.Read.Absent.Status = []int{500}
+		o.Delete.Poll = &Poll{Op: Op{Path: "/objects/{captured.id}"}}
+		api.FailWith("read", 99, 500, "")
+		if err := e.Delete(ctx, o); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Run("already gone, as a read confirms", func(t *testing.T) {
+		api, e, o := created(t, restObject())
+		o.Read.Absent.Status = []int{400}
+		api.FailWith("delete", 99, 400, "")
+		api.FailWith("read", 99, 400, "")
+		if err := e.Delete(ctx, o); err != nil {
+			t.Error(err)
+		}
 	})
 }
 

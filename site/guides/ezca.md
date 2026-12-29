@@ -6,13 +6,12 @@ description: "Manage certificate-authority domain registrations in Keytos EZCA."
 [Keytos EZCA](https://www.keytos.io) issues certificates for domains registered with one of its certificate
 authorities. This example manages such a registration.
 
-> **Not yet verified against a live EZCA tenant.** The requests follow EZCA's public API description. How EZCA reports a
-> domain that does not exist is not documented there, so check `absent` before relying on it: read a domain that is not
-> registered, and match its exact message with `when`.
+> Reading and import planning were checked against a live EZCA tenant in December 2026. Create, update and delete follow
+> EZCA's public API description and are not verified yet.
 
 ```hcl
 provider "httpclient" {
-  base_url = "https://portal.ezca.io"
+  base_url = "https://eu.ezca.io" # or https://portal.ezca.io
   auth     = { bearer_token = var.ezca_token }
 }
 
@@ -39,8 +38,14 @@ resource "httpclient_object" "domain" {
   read = {
     method = "POST"
     path   = "/api/CA/PKIAdminGetDomainDetails"
-    body   = { CAID = var.ca_id, TemplateID = var.template_id, Domain = local.domain }
-    absent = { status = [404] } # to be confirmed
+    body = {
+      TenantID       = var.tenant_id
+      CAID           = var.ca_id
+      CAFriendlyName = var.ca_name
+      TemplateID     = var.template_id
+      Domain         = local.domain
+    }
+    absent = { status = [500] } # see below
   }
   update = {
     method       = "POST"
@@ -49,7 +54,7 @@ resource "httpclient_object" "domain" {
     success_when = "Success"
   }
   delete = {
-    path         = "/api/CA/DeleteDomain"
+    path         = "/api/CA/AdminDeleteDomain"
     query        = { caID = var.ca_id, templateID = var.template_id, domain = local.domain }
     success_when = "Success"
   }
@@ -65,3 +70,16 @@ variable "ezca_token" {
 - The update needs `DomainID`, which only the read returns.
 - Owners are compared by `ObjectId`, so their order does not matter. An owner added in the portal shows up in the next
   plan.
+- The read needs `TenantID` and `CAFriendlyName` too. Without them EZCA answers with an empty status 400. Both are in the
+  answer of `GET /api/CA/GetCATemplates?caID=...`.
+- The token is an Entra ID token for Azure Resource Manager, as returned by `az account get-access-token`. It is valid
+  for more than EZCA, so treat it as a secret.
+- `DeleteDomain` is for domain owners, `AdminDeleteDomain` for PKI administrators.
+
+## A missing domain looks like an outage
+
+EZCA answers a read of a domain that does not exist with an empty status 500, hence `absent = { status = [500] }`. If
+EZCA itself fails with status 500, the plan therefore shows that the domain will be created. **Check every unexpected
+create before you apply it**, and do not use this setting where plans are applied unseen.
+
+A delete that fails with status 500 is still an error, and the domain stays in state.

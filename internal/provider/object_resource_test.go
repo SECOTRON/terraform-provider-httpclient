@@ -160,6 +160,21 @@ func TestAccObject_RemoteDelete(t *testing.T) {
 	h.run(h.apply(ezca(), nil), h.apply(ezca(), func() { h.api.Delete("a.example") }, does(plancheck.ResourceActionCreate)))
 }
 
+// EZCA answers a read of a missing domain with an empty 500.
+func TestAccObject_AbsentByServerError(t *testing.T) {
+	h := newHarness(t)
+	h.api.MissingStatus(500)
+	hcl := ezca(`absent = { when = "Message == 'Domain not found'" }`, `absent = { status = [500] }`)
+	h.run(h.apply(hcl, nil),
+		h.apply(hcl, func() { h.api.Delete("a.example") }, does(plancheck.ResourceActionCreate)),
+		resource.TestStep{PreConfig: func() { h.api.FailWith("delete", 99, 500, "") }, Config: h.config(hcl), Destroy: true,
+			ExpectError: regexp.MustCompile("500")},
+		h.apply(hcl, func() { h.api.Fail("delete", 0, 0) }, does(plancheck.ResourceActionNoop)))
+	if h.api.Len() != 0 {
+		t.Errorf("%d objects left", h.api.Len())
+	}
+}
+
 func TestAccObject_ReplaceOn(t *testing.T) {
 	h := newHarness(t)
 	h.run(h.apply(ezca(), nil), h.apply(ezca("a.example", "b.example"), nil,
@@ -356,4 +371,21 @@ func TestAccObject_ReplaceOnFieldNotReturned(t *testing.T) {
 	}
 	h.run(h.apply(hcl("x"), nil), h.apply(hcl("x"), nil, does(plancheck.ResourceActionNoop)),
 		h.apply(hcl("y"), nil, does(plancheck.ResourceActionReplace)))
+}
+
+// A value that differs on every run must be ignorable without freezing the rest
+// of the body.
+func TestAccObject_IgnoreOneBodyField(t *testing.T) {
+	h := newHarness(t)
+	hcl := func(name, path string) string {
+		return rest(fmt.Sprintf("{ name = %q, path = %q }", name, path), "lifecycle {\n    ignore_changes = [body.path]\n  }")
+	}
+	h.run(h.apply(hcl("a", "x"), nil),
+		h.apply(hcl("a", "y"), nil, does(plancheck.ResourceActionNoop)),
+		h.apply(hcl("b", "z"), nil, does(plancheck.ResourceActionUpdate)),
+		h.apply(hcl("b", "z"), func() {
+			if got := h.api.Get("1"); got["path"] != "x" || got["name"] != "b" {
+				t.Errorf("unexpected object %v", got)
+			}
+		}, does(plancheck.ResourceActionNoop)))
 }

@@ -50,7 +50,7 @@ func (r *objectResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 					"body":   bodyAttribute(),
 					"select": optString("JMESPath expression that picks or reshapes the object in the response."),
 					"absent": optObject("Which responses mean that the object does not exist. Default: status 404.", map[string]schema.Attribute{
-						"status": schema.ListAttribute{Optional: true, ElementType: types.Int64Type, MarkdownDescription: "Statuses that mean absent."},
+						"status": schema.ListAttribute{Optional: true, ElementType: types.Int64Type, MarkdownDescription: "Statuses that mean absent when reading. A delete that answers with one of them, other than 404 or 410, has failed."},
 						"when": optString("JMESPath expression on the whole response body that is `true` when the object is absent. " +
 							"It is only used on a success status; to use it on another status, add that status to `success_status`."),
 					}),

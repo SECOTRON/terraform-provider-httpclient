@@ -302,7 +302,7 @@ Optional:
 
 Optional:
 
-- `status` (List of Number) Statuses that mean absent.
+- `status` (List of Number) Statuses that mean absent when reading. A delete that answers with one of them, other than 404 or 410, has failed.
 - `when` (String) JMESPath expression on the whole response body that is `true` when the object is absent. It is only used on a success status; to use it on another status, add that status to `success_status`.
 
 

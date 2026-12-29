@@ -46,6 +46,8 @@ resource "httpclient_object" "registration" {
   only used on a success status. If the API reports a missing object with, say, status 422, set
   `success_status = [200, 422]` in `read`. Match the exact message, not just a missing field, so that another error is
   never taken for a missing object.
+- **`absent.status`** may be any status, also 500 if the API answers that way. Server failures then look like a
+  missing object, so check unexpected creates in the plan.
 - **A delete that fails** is an error, unless a read then shows that the object is already gone.
 - **`extra_body`** adds fields to one request without managing them.
 - **`capture` from `read`** finds the ID when the create response does not contain it.

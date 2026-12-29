@@ -223,3 +223,17 @@ func (a Absent) matchesStatus(status int) bool {
 	}
 	return slices.Contains(a.Status, status)
 }
+
+// matchesGone is matchesStatus for a response that is not a read of the object,
+// such as the one to a delete. A status that means absent on a read, say 500,
+// may mean there that the delete failed, so only the two unambiguous ones count.
+func (a Absent) matchesGone(status int) bool {
+	return (status == 404 || status == 410) && a.matchesStatus(status)
+}
+
+// confirms returns the part of a that can confirm a failed delete. A server
+// error cannot: an outage would fail the delete and the read alike.
+func (a Absent) confirms() (Absent, bool) {
+	statuses := slices.DeleteFunc(slices.Clone(a.Status), func(s int) bool { return s >= 500 })
+	return Absent{Status: statuses, When: a.When}, len(statuses) > 0 || a.When != ""
+}

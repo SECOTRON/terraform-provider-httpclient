@@ -28,14 +28,16 @@ func (e *Engine) Delete(ctx context.Context, o Object) error {
 	if err != nil {
 		return err
 	}
-	if absent.matchesStatus(resp.Status) {
+	if absent.matchesGone(resp.Status) {
 		return nil
 	}
 	if err := e.check(c, resp); err != nil {
-		// absent.when describes the response to a read, so only a read can tell
+		// read.absent describes the response to a read, so only a read can tell
 		// whether the delete failed because the object is already gone.
-		if absent.When != "" {
-			if _, gone, readErr := e.fetch(ctx, *o.Read, o.Captured, c.secrets); readErr == nil && gone {
+		if confirming, ok := absent.confirms(); ok {
+			read := *o.Read
+			read.Absent = confirming
+			if _, gone, readErr := e.fetch(ctx, read, o.Captured, c.secrets); readErr == nil && gone {
 				return nil
 			}
 		}

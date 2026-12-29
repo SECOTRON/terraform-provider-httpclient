@@ -12,8 +12,8 @@ import (
 )
 
 // poll repeats p until it reports success, for the call from. With absent set,
-// an absent object also ends it. Its expression only applies without p.Until:
-// then the poll reads the object, otherwise its response may be of any shape.
+// an absent object also ends it. Without p.Until the poll reads the object, so all
+// of absent applies; otherwise only 404 and 410 do.
 func (e *Engine) poll(ctx context.Context, p Poll, captured map[string]any, absent *Absent, from call) error {
 	if p.Method == "" {
 		p.Method = "GET"
@@ -35,7 +35,7 @@ func (e *Engine) poll(ctx context.Context, p Poll, captured map[string]any, abse
 		if err != nil {
 			return err
 		}
-		if absent != nil && absent.matchesStatus(resp.Status) {
+		if absent != nil && absent.matchesGone(resp.Status) {
 			return nil
 		}
 		if absent != nil && p.Until == "" {

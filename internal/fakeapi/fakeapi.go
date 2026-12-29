@@ -52,6 +52,7 @@ type API struct {
 	nextID   int
 	fail     map[string]*failure
 	hide     int
+	missing  int
 	running  int
 	requests []Request
 	custom   map[string]http.HandlerFunc
@@ -94,6 +95,13 @@ func (a *API) HideFor(reads int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.hide = reads
+}
+
+// MissingStatus makes RPC reads of a missing object answer with an empty status.
+func (a *API) MissingStatus(status int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.missing = status
 }
 
 // RunFor makes the next job calls report "running".
@@ -274,6 +282,10 @@ func (a *API) rpc(w http.ResponseWriter, r *http.Request, op string, fields map[
 		return
 	}
 	if o == nil || hidden {
+		if op == "read" && a.missing != 0 {
+			w.WriteHeader(a.missing)
+			return
+		}
 		fail("Domain not found")
 		return
 	}
