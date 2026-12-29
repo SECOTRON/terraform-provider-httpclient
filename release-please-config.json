@@ -62,7 +62,7 @@
         ".github",
         "scripts",
         "docs",
-        "site",
+        "website",
         "tools"
       ]
     }

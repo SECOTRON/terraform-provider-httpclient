@@ -3,18 +3,22 @@ title: "Authentication"
 description: "Bearer tokens, basic, Digest, OAuth2, AWS signatures, API keys and mutual TLS."
 ---
 
-Credentials belong in the provider block. There they are never written to state, and changing one never changes a
-resource. Set at most one method in `auth`.
+Credentials belong in the provider block. They are never written to state, and changing one never changes a resource.
 
 | Method | Setting |
 | --- | --- |
 | Bearer token | `auth = { bearer_token = var.token }` |
 | Basic | `auth = { basic = { username = "u", password = var.password } }` |
 | Digest | `auth = { digest = { username = "u", password = var.password } }` |
-| OAuth2 client credentials | `auth = { oauth2_client_credentials = { ... } }` |
+| OAuth2 client credentials | `auth = { oauth2_client_credentials = { ... } }`, [below](#oauth2-client-credentials) |
 | AWS Signature Version 4 | `auth = { aws_sigv4 = { region = "eu-west-1", service = "execute-api" } }` |
 | API key header | `headers = { "X-Api-Key" = var.key }` |
 | Client certificate | `tls = { client_cert_pem = file("c.pem"), client_key_pem = var.key }` |
+| A login call of the API | ephemeral resource, [below](#a-login-request) |
+
+- Set at most one method in `auth`.
+- AWS without `access_key_id` uses the standard credential chain: environment, profiles, roles.
+- Credentials are sent only to the host in `base_url`. A redirect to another host does not carry them.
 
 ## OAuth2 client credentials
 
@@ -32,13 +36,10 @@ provider "httpclient" {
 }
 ```
 
-## AWS
-
-Without `access_key_id`, the standard AWS credential chain is used: environment variables, profiles, and roles.
-
 ## A login request
 
-If the API has its own login call, fetch the token with the ephemeral resource. It is never stored.
+![Life of a login token: open sends POST /session with your key, the token stays in memory, and the provider signs in with it. Renew sends POST /session/renew at every renew_interval, and close sends DELETE /session when the run ends. The token is not in state, in the plan file or in logs.](../diagrams/login.light.svg#gh-light-mode-only)
+![Life of a login token: open sends POST /session with your key, the token stays in memory, and the provider signs in with it. Renew sends POST /session/renew at every renew_interval, and close sends DELETE /session when the run ends. The token is not in state, in the plan file or in logs.](../diagrams/login.dark.svg#gh-dark-mode-only)
 
 ```hcl
 provider "httpclient" {
@@ -68,9 +69,4 @@ variable "key" {
 }
 ```
 
-The login request can run more than once in a plan or apply, so it should not have side effects that matter.
-
-## Where credentials are sent
-
-Only to the host in `base_url`. A redirect to another host does not carry them, and a pagination link to another host is
-refused.
+The login can run more than once in a plan or apply, so it should have no side effects that matter.
