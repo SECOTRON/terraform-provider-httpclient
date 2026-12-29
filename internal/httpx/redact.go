@@ -39,6 +39,20 @@ func (c *Client) secrets() []string {
 	if o := c.cfg.Auth.OAuth2; o != nil {
 		out = append(out, o.ClientSecret)
 	}
+	if d := c.cfg.Auth.Digest; d != nil {
+		out = append(out, d.Password)
+	}
+	if s := c.cfg.Auth.SigV4; s != nil {
+		out = append(out, s.SecretAccessKey, s.SessionToken)
+	}
+	if p := c.cfg.Proxy; p != nil {
+		for _, s := range []string{p.HTTP, p.HTTPS} {
+			if u, err := url.Parse(s); err == nil && u.User != nil {
+				password, _ := u.User.Password()
+				out = append(out, password)
+			}
+		}
+	}
 	out = append(out, HeaderSecrets(c.cfg.Headers)...)
 	c.mu.Lock()
 	defer c.mu.Unlock()

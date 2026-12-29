@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/icholy/digest"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/clientcredentials"
 )
@@ -17,11 +18,34 @@ import (
 type Auth struct {
 	BearerToken string
 	Basic       *Basic
+	Digest      *Digest
 	OAuth2      *OAuth2
+	SigV4       *SigV4
 }
 
 // Basic is HTTP basic authentication.
 type Basic struct{ Username, Password string }
+
+// Digest is HTTP digest authentication.
+type Digest struct{ Username, Password string }
+
+// digestTransport answers digest challenges, but only from the configured host.
+type digestTransport struct {
+	host          string
+	plain, answer http.RoundTripper
+}
+
+func newDigest(d Digest, host string, plain http.RoundTripper) http.RoundTripper {
+	return &digestTransport{host: host, plain: plain,
+		answer: &digest.Transport{Username: d.Username, Password: d.Password, Transport: plain}}
+}
+
+func (d *digestTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Host != d.host || req.Header.Get("Authorization") != "" {
+		return d.plain.RoundTrip(req)
+	}
+	return d.answer.RoundTrip(req)
+}
 
 // OAuth2 is the client credentials grant.
 type OAuth2 struct {
@@ -40,7 +64,7 @@ func (f authFunc) authorize(req *http.Request, body []byte) error { return f(req
 func (c *Client) newAuthenticator(transport http.RoundTripper) (authenticator, error) {
 	a := c.cfg.Auth
 	count := 0
-	for _, set := range []bool{a.BearerToken != "", a.Basic != nil, a.OAuth2 != nil} {
+	for _, set := range []bool{a.BearerToken != "", a.Basic != nil, a.Digest != nil, a.OAuth2 != nil, a.SigV4 != nil} {
 		if set {
 			count++
 		}
@@ -75,6 +99,8 @@ func (c *Client) newAuthenticator(transport http.RoundTripper) (authenticator, e
 			token.SetAuthHeader(req)
 			return nil
 		}), nil
+	case a.SigV4 != nil:
+		return c.newSigV4(*a.SigV4)
 	}
 	return authFunc(func(*http.Request, []byte) error { return nil }), nil
 }

@@ -8,9 +8,6 @@ import (
 	"crypto/x509"
 	"errors"
 	"net/http"
-	"net/url"
-
-	"golang.org/x/net/http/httpproxy"
 )
 
 // TLS holds certificates in PEM form. An empty CACertPEM uses the system's.
@@ -40,8 +37,11 @@ func newTransport(cfg Config) (*http.Transport, error) {
 	}
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.TLSClientConfig = conf
-	proxy := httpproxy.FromEnvironment().ProxyFunc()
-	t.Proxy = func(r *http.Request) (*url.URL, error) { return proxy(r.URL) }
+	proxy, err := proxyFunc(cfg.Proxy)
+	if err != nil {
+		return nil, err
+	}
+	t.Proxy = proxy
 	return t, nil
 }
 

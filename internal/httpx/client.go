@@ -36,6 +36,7 @@ type Config struct {
 	MaxConcurrent int           // 0 means no limit
 	Auth          Auth
 	TLS           TLS
+	Proxy         *Proxy // nil means the proxy environment variables
 	Retry         Retry
 	UserAgent     string
 	// OnAttempt, when set, is called after every attempt.
@@ -48,6 +49,9 @@ type Request struct {
 	Query, Headers map[string]string
 	Payload        Payload
 	Safe           bool
+	ResponseFormat string        // "text" or "base64"; anything else means JSON
+	Timeout        time.Duration // overrides Config.Timeout when set
+	Retry          *Retry        // overrides Config.Retry when set
 }
 
 // Response is a received answer, whatever its status. Header names are lower case.
@@ -110,6 +114,9 @@ func New(cfg Config) (*Client, error) {
 	}
 	c := &Client{cfg: cfg, base: strings.TrimRight(cfg.BaseURL, "/"), now: time.Now, sleep: sleep}
 	c.http = &http.Client{Transport: transport, CheckRedirect: checkRedirect}
+	if d := cfg.Auth.Digest; d != nil {
+		c.http.Transport = newDigest(*d, u.Host, transport)
+	}
 	if c.auth, err = c.newAuthenticator(transport); err != nil {
 		return nil, err
 	}
@@ -146,7 +153,11 @@ func (c *Client) Do(ctx context.Context, r Request) (Response, error) {
 	if err != nil {
 		return Response{}, err
 	}
-	retry := c.cfg.Retry.withDefaults()
+	retry := c.cfg.Retry
+	if r.Retry != nil {
+		retry = *r.Retry
+	}
+	retry = retry.withDefaults()
 	for n := 1; ; n++ {
 		start := c.now()
 		resp, err := c.attempt(ctx, r, target)
@@ -200,7 +211,11 @@ func (c *Client) attempt(ctx context.Context, r Request, target *url.URL) (Respo
 			return Response{}, &TransportError{Err: ctx.Err()}
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.cfg.Timeout)
+	timeout := c.cfg.Timeout
+	if r.Timeout > 0 {
+		timeout = r.Timeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var sent atomic.Bool
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteHeaders: func() { sent.Store(true) }})
@@ -217,7 +232,11 @@ func (c *Client) attempt(ctx context.Context, r Request, target *url.URL) (Respo
 	if err != nil {
 		return Response{}, err
 	}
+	plain := r.ResponseFormat == "text" || r.ResponseFormat == "base64"
 	req.Header.Set("Accept", "application/json")
+	if plain {
+		req.Header.Set("Accept", "*/*")
+	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
@@ -249,7 +268,11 @@ func (c *Client) attempt(ctx context.Context, r Request, target *url.URL) (Respo
 	if len(raw) > maxResponseSize {
 		return Response{}, &TransportError{Sent: true, permanent: true, Err: fmt.Errorf("the response is larger than %d MiB", maxResponseSize>>20)}
 	}
-	return newResponse(resp, raw), nil
+	out := newResponse(resp, raw)
+	if plain {
+		out.Body, out.JSON = decodeAs(r.ResponseFormat, raw), true
+	}
+	return out, nil
 }
 
 func hasHeader(headers map[string]string, name string) bool {
