@@ -13,11 +13,11 @@ import (
 )
 
 var protoV6Factories = map[string]func() (tfprotov6.ProviderServer, error){
-	"httpsmith": providerserver.NewProtocol6WithError(New("test")()),
+	"httpclient": providerserver.NewProtocol6WithError(New("test")()),
 }
 
 func TestProviderSchema(t *testing.T) {
-	server, err := protoV6Factories["httpsmith"]()
+	server, err := protoV6Factories["httpclient"]()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestAccProviderLoads(t *testing.T) {
 		ProtoV6ProviderFactories: protoV6Factories,
 		Steps: []resource.TestStep{{
 			Config: `
-provider "httpsmith" { base_url = "http://127.0.0.1" }
+provider "httpclient" { base_url = "http://127.0.0.1" }
 output "ok" { value = "yes" }`,
 			Check: resource.TestCheckOutput("ok", "yes"),
 		}},

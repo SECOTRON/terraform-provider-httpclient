@@ -1,7 +1,7 @@
 // Copyright (c) SECOTRON
 // SPDX-License-Identifier: MPL-2.0
 
-// Package provider maps the httpsmith engine to Terraform and OpenTofu.
+// Package provider maps the httpclient engine to Terraform and OpenTofu.
 package provider
 
 import (
@@ -18,13 +18,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/engine"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/httpx"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/engine"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/httpx"
 )
 
-type httpsmithProvider struct{ version string }
+type httpclientProvider struct{ version string }
 
-var _ provider.ProviderWithValidateConfig = (*httpsmithProvider)(nil)
+var _ provider.ProviderWithValidateConfig = (*httpclientProvider)(nil)
 
 // providerData is shared with every resource. Its fields are nil while the
 // provider configuration holds values that are not known yet.
@@ -35,21 +35,21 @@ type providerData struct {
 
 // New returns the provider factory for the given version.
 func New(version string) func() provider.Provider {
-	return func() provider.Provider { return &httpsmithProvider{version: version} }
+	return func() provider.Provider { return &httpclientProvider{version: version} }
 }
 
-func (p *httpsmithProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
-	resp.TypeName = "httpsmith"
+func (p *httpclientProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
+	resp.TypeName = "httpclient"
 	resp.Version = p.version
 }
 
-func (p *httpsmithProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
+func (p *httpclientProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	login := func() map[string]schema.Attribute {
 		return map[string]schema.Attribute{"username": reqString("User name."), "password": reqSecret("Password.")}
 	}
 	resp.Schema = pschema.Schema{
-		MarkdownDescription: "Manage objects behind any HTTP API that has no provider of its own. " +
-			"Configure one provider alias for each API.",
+		MarkdownDescription: "A generic CRUD provider for HTTP APIs: create, read, update and delete objects behind any API that has no " +
+			"provider of its own. Configure one provider alias for each API.",
 		Attributes: map[string]pschema.Attribute{
 			"base_url": reqString("Base URL of the API, such as `https://api.example.com/v1`. The `path` of every operation is appended to it."),
 			"headers":  headersAttribute("Headers sent with every request."),
@@ -93,7 +93,7 @@ func (p *httpsmithProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
 
 var authMethods = []string{"bearer_token", "basic", "digest", "oauth2_client_credentials", "aws_sigv4"}
 
-func (p *httpsmithProvider) ValidateConfig(ctx context.Context, req provider.ValidateConfigRequest, resp *provider.ValidateConfigResponse) {
+func (p *httpclientProvider) ValidateConfig(ctx context.Context, req provider.ValidateConfigRequest, resp *provider.ValidateConfigResponse) {
 	var config types.Object
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	f := newFields(config, &resp.Diagnostics)
@@ -119,7 +119,7 @@ func (p *httpsmithProvider) ValidateConfig(ctx context.Context, req provider.Val
 	}
 }
 
-func (p *httpsmithProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
+func (p *httpclientProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
 	data := &providerData{}
 	resp.ResourceData, resp.DataSourceData, resp.EphemeralResourceData, resp.ActionData = data, data, data, data
 	if !req.Config.Raw.IsFullyKnown() {
@@ -130,7 +130,7 @@ func (p *httpsmithProvider) Configure(ctx context.Context, req provider.Configur
 	f := newFields(config, &resp.Diagnostics)
 	cfg := httpx.Config{
 		BaseURL: f.str("base_url"), Headers: f.stringMap("headers"), Timeout: f.duration("timeout"),
-		MaxConcurrent: f.integer("max_concurrent_requests"), UserAgent: "terraform-provider-httpsmith/" + p.version,
+		MaxConcurrent: f.integer("max_concurrent_requests"), UserAgent: "terraform-provider-httpclient/" + p.version,
 		Auth: authConfig(f), OnAttempt: logAttempt,
 	}
 	if tls, ok := f.object("tls"); ok {
@@ -190,8 +190,8 @@ func logAttempt(ctx context.Context, a httpx.AttemptLog) {
 		"status": a.Status, "attempt": a.Attempt, "duration_ms": a.Duration.Milliseconds()})
 }
 
-func (p *httpsmithProvider) Resources(context.Context) []func() resource.Resource {
+func (p *httpclientProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{newObjectResource}
 }
 
-func (p *httpsmithProvider) DataSources(context.Context) []func() datasource.DataSource { return nil }
+func (p *httpclientProvider) DataSources(context.Context) []func() datasource.DataSource { return nil }

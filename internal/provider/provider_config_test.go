@@ -47,7 +47,7 @@ func tfValue(t tftypes.Type, v any) tftypes.Value {
 func configure(t *testing.T, v tm) (*providerData, diag.Diagnostics) {
 	t.Helper()
 	ctx := context.Background()
-	p := New("test")().(*httpsmithProvider)
+	p := New("test")().(*httpclientProvider)
 	var s fwprovider.SchemaResponse
 	p.Schema(ctx, fwprovider.SchemaRequest{}, &s)
 	cfg := tfsdk.Config{Schema: s.Schema, Raw: tfValue(s.Schema.Type().TerraformType(ctx), v)}

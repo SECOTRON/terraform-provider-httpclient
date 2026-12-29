@@ -21,7 +21,7 @@ func before(_ *testing.T, field, text string) plancheck.PlanCheck { return chang
 
 func (c changedOnly) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, resp *plancheck.CheckPlanResponse) {
 	for _, rc := range req.Plan.ResourceChanges {
-		if rc.Address != "httpsmith_object.t" {
+		if rc.Address != "httpclient_object.t" {
 			continue
 		}
 		old, _ := rc.Change.Before.(map[string]any)["body"].(map[string]any)

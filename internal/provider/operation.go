@@ -13,9 +13,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/engine"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/expr"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/httpx"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/engine"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/expr"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/httpx"
 )
 
 // requestAttributes are the attributes every request has. extra is added to them.

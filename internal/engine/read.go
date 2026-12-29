@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/expr"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/httpx"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/object"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/expr"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/httpx"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/object"
 )
 
 // Read fetches the object and returns it in the shape of o.Body.

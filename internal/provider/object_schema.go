@@ -14,9 +14,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/engine"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/expr"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/object"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/engine"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/expr"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/object"
 )
 
 const captureHelp = "In any string of an operation, `{captured.<name>}` is replaced by a value from `capture`, and `{{` and `}}` are literal braces."

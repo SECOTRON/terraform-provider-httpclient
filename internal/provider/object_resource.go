@@ -12,8 +12,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/engine"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/tfjson"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/engine"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/tfjson"
 )
 
 type objectResource struct{ data *providerData }
@@ -30,7 +30,7 @@ const importedKey = "imported"
 func newObjectResource() resource.Resource { return &objectResource{} }
 
 func (r *objectResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = "httpsmith_object"
+	resp.TypeName = "httpclient_object"
 }
 
 func (r *objectResource) Configure(_ context.Context, req resource.ConfigureRequest, _ *resource.ConfigureResponse) {

@@ -11,8 +11,8 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/httpx"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/object"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/httpx"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/object"
 )
 
 // Defaults for settings left at zero.

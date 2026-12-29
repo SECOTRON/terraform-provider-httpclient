@@ -1,4 +1,4 @@
-module github.com/SECOTRON/terraform-provider-httpsmith
+module github.com/SECOTRON/terraform-provider-httpclient
 
 go 1.27.5
 

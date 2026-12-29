@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/fakeapi"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/fakeapi"
 )
 
 // recorder keeps the diagnostics a provider returns, because the test framework
@@ -62,7 +62,7 @@ func newHarness(t *testing.T) *harness {
 }
 
 func (h *harness) factories() map[string]func() (tfprotov6.ProviderServer, error) {
-	return map[string]func() (tfprotov6.ProviderServer, error){"httpsmith": func() (tfprotov6.ProviderServer, error) {
+	return map[string]func() (tfprotov6.ProviderServer, error){"httpclient": func() (tfprotov6.ProviderServer, error) {
 		s, err := providerserver.NewProtocol6WithError(New("test")())()
 		return &recording{s, h.rec}, err
 	}}
@@ -100,7 +100,7 @@ func (r *recording) ReadResource(ctx context.Context, req *tfprotov6.ReadResourc
 
 // config prefixes hcl with a provider for the fake API.
 func (h *harness) config(hcl string) string {
-	return fmt.Sprintf("provider \"httpsmith\" {\n  base_url = %q\n  retry = { min_wait = \"1ms\", max_wait = \"1ms\" }\n}\n%s", h.api.URL, hcl)
+	return fmt.Sprintf("provider \"httpclient\" {\n  base_url = %q\n  retry = { min_wait = \"1ms\", max_wait = \"1ms\" }\n}\n%s", h.api.URL, hcl)
 }
 
 func (h *harness) run(steps ...resource.TestStep) {
@@ -118,5 +118,5 @@ func (h *harness) apply(hcl string, before func(), checks ...plancheck.PlanCheck
 func (h *harness) sent(ops ...string) int { return len(h.api.Requests(ops...)) }
 
 func action(a plancheck.ResourceActionType) plancheck.PlanCheck {
-	return plancheck.ExpectResourceAction("httpsmith_object.t", a)
+	return plancheck.ExpectResourceAction("httpclient_object.t", a)
 }

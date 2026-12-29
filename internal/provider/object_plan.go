@@ -14,9 +14,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/engine"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/object"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/tfjson"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/engine"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/object"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/tfjson"
 )
 
 // change is what separates a planned object from the stored one.

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/fakeapi"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/httpx"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/fakeapi"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/httpx"
 )
 
 var ctx = context.Background()

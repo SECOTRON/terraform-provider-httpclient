@@ -14,11 +14,11 @@ import (
 )
 
 var buildProvider = sync.OnceValues(func() (string, error) {
-	dir, err := os.MkdirTemp("", "httpsmith-cli")
+	dir, err := os.MkdirTemp("", "httpclient-cli")
 	if err != nil {
 		return "", err
 	}
-	out, err := exec.Command("go", "build", "-o", filepath.Join(dir, "terraform-provider-httpsmith"), "../..").CombinedOutput()
+	out, err := exec.Command("go", "build", "-o", filepath.Join(dir, "terraform-provider-httpclient"), "../..").CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("%w: %s", err, out)
 	}
@@ -51,7 +51,7 @@ func newCLI(t *testing.T) *cli {
 	}
 	c := &cli{T: t, dir: t.TempDir(), tool: tool}
 	rc := filepath.Join(c.dir, "cli.tfrc")
-	if err := os.WriteFile(rc, fmt.Appendf(nil, "provider_installation {\n  dev_overrides { \"secotron/httpsmith\" = %q }\n  direct {}\n}\n", bin), 0o600); err != nil {
+	if err := os.WriteFile(rc, fmt.Appendf(nil, "provider_installation {\n  dev_overrides { \"secotron/httpclient\" = %q }\n  direct {}\n}\n", bin), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	c.env = append(os.Environ(), "TF_CLI_CONFIG_FILE="+rc, "TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1")
@@ -60,7 +60,7 @@ func newCLI(t *testing.T) *cli {
 
 func (c *cli) config(hcl string) {
 	c.Helper()
-	hcl = "terraform {\n  required_providers {\n    httpsmith = { source = \"secotron/httpsmith\" }\n  }\n}\n" + hcl
+	hcl = "terraform {\n  required_providers {\n    httpclient = { source = \"secotron/httpclient\" }\n  }\n}\n" + hcl
 	if err := os.WriteFile(filepath.Join(c.dir, "main.tf"), []byte(hcl), 0o600); err != nil {
 		c.Fatal(err)
 	}

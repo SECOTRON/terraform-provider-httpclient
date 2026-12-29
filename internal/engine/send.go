@@ -11,9 +11,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/expr"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/httpx"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/object"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/expr"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/httpx"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/object"
 )
 
 // call is a request whose tokens are all resolved.

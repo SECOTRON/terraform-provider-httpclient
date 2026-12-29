@@ -12,8 +12,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/httpx"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/tfjson"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/httpx"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/tfjson"
 )
 
 // fields reads the attributes of an object value. Null, unknown and undeclared

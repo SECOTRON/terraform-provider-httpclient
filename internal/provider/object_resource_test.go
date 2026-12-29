@@ -22,7 +22,7 @@ import (
 // ezca is the design's EZCA example against the fake API. edit pairs replace text.
 func ezca(edit ...string) string {
 	return strings.NewReplacer(edit...).Replace(`
-resource "httpsmith_object" "t" {
+resource "httpclient_object" "t" {
   body = {
     Domain = "a.example"
     Owners = [{ ObjectId = "o1", FriendlyName = "PKI" }, { ObjectId = "o2", FriendlyName = "Ops" }]
@@ -52,7 +52,7 @@ resource "httpsmith_object" "t" {
 // rest is a REST-style object with body attributes attrs and extra arguments.
 func rest(body, extra string) string {
 	return fmt.Sprintf(`
-resource "httpsmith_object" "t" {
+resource "httpclient_object" "t" {
   body    = %s
   capture = { id = "created.id" }
   create  = { path = "/objects" }
@@ -82,11 +82,11 @@ func at(steps ...any) tfjsonpath.Path {
 }
 
 func planned(want knownvalue.Check, steps ...any) plancheck.PlanCheck {
-	return plancheck.ExpectKnownValue("httpsmith_object.t", at(steps...), want)
+	return plancheck.ExpectKnownValue("httpclient_object.t", at(steps...), want)
 }
 
 func stored(want knownvalue.Check, steps ...any) statecheck.StateCheck {
-	return statecheck.ExpectKnownValue("httpsmith_object.t", at(steps...), want)
+	return statecheck.ExpectKnownValue("httpclient_object.t", at(steps...), want)
 }
 
 func text(s string) knownvalue.Check { return knownvalue.StringExact(s) }
@@ -163,7 +163,7 @@ func TestAccObject_RemoteDelete(t *testing.T) {
 func TestAccObject_ReplaceOn(t *testing.T) {
 	h := newHarness(t)
 	h.run(h.apply(ezca(), nil), h.apply(ezca("a.example", "b.example"), nil,
-		action(plancheck.ResourceActionReplace), plancheck.ExpectUnknownValue("httpsmith_object.t", at("captured"))))
+		action(plancheck.ResourceActionReplace), plancheck.ExpectUnknownValue("httpclient_object.t", at("captured"))))
 	if h.api.Len() != 0 {
 		t.Errorf("%d objects left", h.api.Len())
 	}

@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/expr"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/expr"
 )
 
 // poll repeats p until it reports success. With absent set, an absent object

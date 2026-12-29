@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/httpx"
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/object"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/httpx"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/object"
 )
 
 const mayExist = "The object may exist even though Terraform did not record it. " +

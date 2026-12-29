@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/object"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/object"
 )
 
 // Update changes the object in place and reads it back. With write false it only

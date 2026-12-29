@@ -17,11 +17,11 @@ import (
 	tfresource "github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/tfjson"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/tfjson"
 )
 
 // echoProvider adds a resource whose Read rebuilds body from JSON, as a refresh does.
-type echoProvider struct{ httpsmithProvider }
+type echoProvider struct{ httpclientProvider }
 
 func (p *echoProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{func() resource.Resource { return &echoResource{} }}
@@ -30,7 +30,7 @@ func (p *echoProvider) Resources(context.Context) []func() resource.Resource {
 type echoResource struct{}
 
 func (*echoResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = "httpsmith_echo"
+	resp.TypeName = "httpclient_echo"
 }
 
 func (*echoResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -65,7 +65,7 @@ func (*echoResource) Read(ctx context.Context, req resource.ReadRequest, resp *r
 
 func TestAccDynamicRoundTrip(t *testing.T) {
 	factories := map[string]func() (tfprotov6.ProviderServer, error){
-		"httpsmith": providerserver.NewProtocol6WithError(func() provider.Provider { return &echoProvider{} }()),
+		"httpclient": providerserver.NewProtocol6WithError(func() provider.Provider { return &echoProvider{} }()),
 	}
 	for name, body := range map[string]string{
 		"object":       `{ a = "x", n = 1.5, b = true }`,
@@ -87,7 +87,7 @@ func TestAccDynamicRoundTrip(t *testing.T) {
 			tfresource.Test(t, tfresource.TestCase{
 				ProtoV6ProviderFactories: factories,
 				Steps: []tfresource.TestStep{{
-					Config: "provider \"httpsmith\" { base_url = \"http://127.0.0.1\" }\nresource \"httpsmith_echo\" \"t\" { body = " + body + " }",
+					Config: "provider \"httpclient\" { base_url = \"http://127.0.0.1\" }\nresource \"httpclient_echo\" \"t\" { body = " + body + " }",
 					ConfigPlanChecks: tfresource.ConfigPlanChecks{
 						PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 					},

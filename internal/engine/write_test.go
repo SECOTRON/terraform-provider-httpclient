@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/SECOTRON/terraform-provider-httpsmith/internal/fakeapi"
+	"github.com/SECOTRON/terraform-provider-httpclient/internal/fakeapi"
 )
 
 // created returns an API holding o, and o with its captures filled in.
