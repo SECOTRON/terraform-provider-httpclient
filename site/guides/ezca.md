@@ -6,8 +6,7 @@ description: "Manage certificate-authority domain registrations in Keytos EZCA."
 [Keytos EZCA](https://www.keytos.io) issues certificates for domains registered with one of its certificate
 authorities. This example manages such a registration.
 
-> Reading and import planning were checked against a live EZCA tenant in December 2026. Create, update and delete follow
-> EZCA's public API description and are not verified yet.
+> Checked against a live EZCA tenant in December 2026: create, read, update, delete and import planning.
 
 ```hcl
 provider "httpclient" {
@@ -56,7 +55,7 @@ resource "httpclient_object" "domain" {
   delete = {
     path         = "/api/CA/AdminDeleteDomain"
     query        = { caID = var.ca_id, templateID = var.template_id, domain = local.domain }
-    success_when = "Success"
+    success_when = "Success || contains(not_null(Message, ''), 'was not found')"
   }
 }
 
@@ -74,6 +73,10 @@ variable "ezca_token" {
   answer of `GET /api/CA/GetCATemplates?caID=...`.
 - The token is an Entra ID token for Azure Resource Manager, as returned by `az account get-access-token`. It is valid
   for more than EZCA, so treat it as a secret.
+- **An update resets the settings you leave out.** After `NotifyCertRenewalInAkv` was turned off, an update without that
+  field turned it on again. Put every setting that must differ from EZCA's default in `body`:
+  `NotifyDomainModifications`, `NotifyCertExpiringSoon`, `NotifyCertRenewalInAkv`, `SendToNotificationEmailsOnly`.
+- `success_when` of the delete also accepts EZCA's answer for a domain that is already gone.
 - `DeleteDomain` is for domain owners, `AdminDeleteDomain` for PKI administrators.
 
 ## A missing domain looks like an outage
