@@ -99,6 +99,8 @@ for secret in GPG_PRIVATE_KEY GPG_PASSPHRASE; do
   grep -qx "$secret" <<< "$secrets" ||
     echo "  ! set it yourself: gh secret set $secret --repo $REPO --env $SIGNING"
 done
+grep -qx GPG_FINGERPRINT <<< "$(ask '' variable list --repo "$REPO" --json name --jq '.[].name')" ||
+  echo "  ! set it yourself: gh variable set GPG_FINGERPRINT --repo $REPO (the SECOTRON release key; the release stops if the key differs)"
 grep -qx RELEASE_TOKEN <<< "$(ask '' secret list --repo "$REPO" --json name --jq '.[].name')" ||
   echo "  ! set it yourself: gh secret set RELEASE_TOKEN --repo $REPO (without it, release pull requests get no checks; see CONTRIBUTING.md)"
 

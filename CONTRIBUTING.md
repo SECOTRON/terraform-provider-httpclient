@@ -50,5 +50,9 @@ repository only, with read and write access to contents and pull requests. GitHu
 with the built-in token, so without it the required `CI gate` never reports. If the token has expired, close and reopen
 the pull request by hand to start the checks.
 
+Releases are signed with the SECOTRON release key. `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` are secrets of the environment
+`release-signing`, which only `main` can use. The repository variable `GPG_FINGERPRINT` holds the fingerprint of the key;
+the release stops when the key does not match it.
+
 To release, merge the open release pull request. The workflow builds, signs and attests the files before it publishes
 the release. A manual run of the Release workflow builds and signs without publishing.
