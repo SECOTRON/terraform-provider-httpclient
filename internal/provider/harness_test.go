@@ -64,13 +64,17 @@ func newHarness(t *testing.T) *harness {
 func (h *harness) factories() map[string]func() (tfprotov6.ProviderServer, error) {
 	return map[string]func() (tfprotov6.ProviderServer, error){"httpclient": func() (tfprotov6.ProviderServer, error) {
 		s, err := providerserver.NewProtocol6WithError(New("test")())()
-		return &recording{s, h.rec}, err
+		if err != nil {
+			return nil, err
+		}
+		return &recording{s, s.(tfprotov6.ActionServer), h.rec}, nil
 	}}
 }
 
 // recording is one server instance that reports to a shared recorder.
 type recording struct {
 	tfprotov6.ProviderServer
+	tfprotov6.ActionServer
 	rec *recorder
 }
 
@@ -117,6 +121,6 @@ func (h *harness) apply(hcl string, before func(), checks ...plancheck.PlanCheck
 // sent returns how many requests of the given operations arrived.
 func (h *harness) sent(ops ...string) int { return len(h.api.Requests(ops...)) }
 
-func action(a plancheck.ResourceActionType) plancheck.PlanCheck {
+func does(a plancheck.ResourceActionType) plancheck.PlanCheck {
 	return plancheck.ExpectResourceAction("httpclient_object.t", a)
 }

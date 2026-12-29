@@ -22,8 +22,8 @@ func TestAccSecretBody(t *testing.T) {
   secret_body_version = `+version)
 	}
 	h.run(h.apply(hcl("one", "1"), nil),
-		h.apply(hcl("two", "1"), nil, action(plancheck.ResourceActionNoop)),
-		h.apply(hcl("two", "2"), nil, action(plancheck.ResourceActionUpdate)))
+		h.apply(hcl("two", "1"), nil, does(plancheck.ResourceActionNoop)),
+		h.apply(hcl("two", "2"), nil, does(plancheck.ResourceActionUpdate)))
 	create, update := h.api.Requests("create"), h.api.Requests("update")
 	if len(create) != 1 || create[0].Body.(map[string]any)["password"] != "one" || create[0].Header.Get("X-Secret") != "h-one" {
 		t.Errorf("create %+v", create)

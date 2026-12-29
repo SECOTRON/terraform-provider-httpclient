@@ -93,7 +93,7 @@ func text(s string) knownvalue.Check { return knownvalue.StringExact(s) }
 
 func TestAccObject_EZCALifecycle(t *testing.T) {
 	h := newHarness(t)
-	step := h.apply(ezca(), nil, action(plancheck.ResourceActionCreate))
+	step := h.apply(ezca(), nil, does(plancheck.ResourceActionCreate))
 	step.ConfigStateChecks = []statecheck.StateCheck{stored(text("id-1"), "captured", "domain_id")}
 	h.run(step)
 	if h.api.Len() != 0 || h.sent("create") != 1 || h.sent("delete") != 1 {
@@ -108,12 +108,12 @@ func TestAccObject_DriftInPlace(t *testing.T) {
 	h := newHarness(t)
 	h.run(h.apply(ezca(), nil),
 		h.apply(ezca(), func() { h.api.Set("a.example", "Days", 99) },
-			action(plancheck.ResourceActionUpdate), planned(text("id-1"), "captured", "domain_id"), before(t, "Days", "99")),
+			does(plancheck.ResourceActionUpdate), planned(text("id-1"), "captured", "domain_id"), before(t, "Days", "99")),
 		h.apply(ezca("Days   = 30", "Days   = 31"), func() {
 			if got := h.api.Get("a.example")["Days"]; got != json.Number("30") {
 				t.Errorf("drift was not repaired: %v", got)
 			}
-		}, action(plancheck.ResourceActionUpdate)))
+		}, does(plancheck.ResourceActionUpdate)))
 }
 
 func TestAccObject_ExtraOwner(t *testing.T) {
@@ -123,28 +123,28 @@ func TestAccObject_ExtraOwner(t *testing.T) {
 			h.api.Set("a.example", "Owners", []any{ // also in another order
 				map[string]any{"ObjectId": "x", "FriendlyName": "Outsider", "ObjectType": "User"},
 				map[string]any{"ObjectId": "o2", "FriendlyName": "Ops"}, map[string]any{"ObjectId": "o1", "FriendlyName": "PKI"}})
-		}, action(plancheck.ResourceActionUpdate), before(t, "Owners", "Outsider")),
+		}, does(plancheck.ResourceActionUpdate), before(t, "Owners", "Outsider")),
 		h.apply(ezca(), func() {
 			if got := h.api.Get("a.example")["Owners"].([]any); len(got) != 2 {
 				t.Errorf("owners %v", got)
 			}
-		}, action(plancheck.ResourceActionNoop)))
+		}, does(plancheck.ResourceActionNoop)))
 }
 
 func TestAccObject_ReorderIsNoChange(t *testing.T) {
 	h := newHarness(t)
 	h.run(h.apply(ezca(), nil),
 		h.apply(ezca(`{ ObjectId = "o1", FriendlyName = "PKI" }, { ObjectId = "o2", FriendlyName = "Ops" }`,
-			`{ ObjectId = "o2", FriendlyName = "Ops" }, { ObjectId = "o1", FriendlyName = "PKI" }`), nil, action(plancheck.ResourceActionNoop)))
+			`{ ObjectId = "o2", FriendlyName = "Ops" }, { ObjectId = "o1", FriendlyName = "PKI" }`), nil, does(plancheck.ResourceActionNoop)))
 }
 
 func TestAccObject_Transient503(t *testing.T) {
 	h := newHarness(t)
 	h.run(h.apply(ezca(), nil),
-		h.apply(ezca(), func() { h.api.Fail("read", 2, 503) }, action(plancheck.ResourceActionNoop)),
+		h.apply(ezca(), func() { h.api.Fail("read", 2, 503) }, does(plancheck.ResourceActionNoop)),
 		resource.TestStep{PreConfig: func() { h.api.Fail("read", 99, 503) }, Config: h.config(ezca()), PlanOnly: true,
 			ExpectError: regexp.MustCompile(`(?s)503.*-refresh=false`)},
-		h.apply(ezca(), func() { h.api.Fail("read", 0, 0) }, action(plancheck.ResourceActionNoop)))
+		h.apply(ezca(), func() { h.api.Fail("read", 0, 0) }, does(plancheck.ResourceActionNoop)))
 }
 
 func TestAccObject_EnvelopeFailure(t *testing.T) {
@@ -152,18 +152,18 @@ func TestAccObject_EnvelopeFailure(t *testing.T) {
 	h.run(resource.TestStep{PreConfig: func() { h.api.FailWith("create", 1, 200, `{"Success":false,"Message":"quota reached"}`) },
 		Config: h.config(ezca()), ExpectError: regexp.MustCompile("quota reached")},
 		// A create, not a replacement, shows that nothing was stored.
-		h.apply(ezca(), nil, action(plancheck.ResourceActionCreate)))
+		h.apply(ezca(), nil, does(plancheck.ResourceActionCreate)))
 }
 
 func TestAccObject_RemoteDelete(t *testing.T) {
 	h := newHarness(t)
-	h.run(h.apply(ezca(), nil), h.apply(ezca(), func() { h.api.Delete("a.example") }, action(plancheck.ResourceActionCreate)))
+	h.run(h.apply(ezca(), nil), h.apply(ezca(), func() { h.api.Delete("a.example") }, does(plancheck.ResourceActionCreate)))
 }
 
 func TestAccObject_ReplaceOn(t *testing.T) {
 	h := newHarness(t)
 	h.run(h.apply(ezca(), nil), h.apply(ezca("a.example", "b.example"), nil,
-		action(plancheck.ResourceActionReplace), plancheck.ExpectUnknownValue("httpclient_object.t", at("captured"))))
+		does(plancheck.ResourceActionReplace), plancheck.ExpectUnknownValue("httpclient_object.t", at("captured"))))
 	if h.api.Len() != 0 {
 		t.Errorf("%d objects left", h.api.Len())
 	}
@@ -172,7 +172,7 @@ func TestAccObject_ReplaceOn(t *testing.T) {
 func TestAccObject_NoUpdate(t *testing.T) {
 	h := newHarness(t)
 	h.run(h.apply(without(rest(`{ name = "a" }`, ""), "update"), nil),
-		h.apply(without(rest(`{ name = "b" }`, ""), "update"), nil, action(plancheck.ResourceActionReplace)))
+		h.apply(without(rest(`{ name = "b" }`, ""), "update"), nil, does(plancheck.ResourceActionReplace)))
 }
 
 func TestAccObject_UnknownBody(t *testing.T) {
@@ -184,21 +184,21 @@ func TestAccObject_UnknownBody(t *testing.T) {
 	inDomain := func(n int) string {
 		return strings.Replace(hcl(n), `Domain = "a.example"`, `Domain = "a.example${substr(terraform_data.x.output, 0, 0)}"`, 1)
 	}
-	h.run(h.apply(hcl(1), nil, action(plancheck.ResourceActionCreate)),
-		h.apply(hcl(2), nil, action(plancheck.ResourceActionUpdate)),
-		h.apply(inDomain(3), nil, action(plancheck.ResourceActionReplace)))
+	h.run(h.apply(hcl(1), nil, does(plancheck.ResourceActionCreate)),
+		h.apply(hcl(2), nil, does(plancheck.ResourceActionUpdate)),
+		h.apply(inDomain(3), nil, does(plancheck.ResourceActionReplace)))
 }
 
 func TestAccObject_OperationOnlyChange(t *testing.T) {
 	h := newHarness(t)
 	h.run(h.apply(ezca(), nil),
-		h.apply(ezca(`delete = { path`, `delete = { timeout = "9s", path`), h.api.Forget, action(plancheck.ResourceActionUpdate)),
+		h.apply(ezca(`delete = { path`, `delete = { timeout = "9s", path`), h.api.Forget, does(plancheck.ResourceActionUpdate)),
 		h.apply(ezca(`delete = { path`, `delete = { timeout = "8s", path`, `absent = {`, `timeout = "7s"
     absent = {`), func() {
 			if n := h.sent("update", "create", "delete"); n != 0 {
 				t.Errorf("%d writes", n)
 			}
-		}, action(plancheck.ResourceActionUpdate)))
+		}, does(plancheck.ResourceActionUpdate)))
 	if n := h.sent("update", "create"); n != 0 {
 		t.Errorf("%d writes", n)
 	}
@@ -207,7 +207,7 @@ func TestAccObject_OperationOnlyChange(t *testing.T) {
 func TestAccObject_CaptureChanges(t *testing.T) {
 	h := newHarness(t)
 	withDays := ezca(`capture    = {`, `capture    = { days = "read.Days", `)
-	second := h.apply(withDays, nil, action(plancheck.ResourceActionUpdate))
+	second := h.apply(withDays, nil, does(plancheck.ResourceActionUpdate))
 	second.ConfigStateChecks = []statecheck.StateCheck{stored(knownvalue.Int64Exact(30), "captured", "days"), stored(text("id-1"), "captured", "domain_id")}
 	changed := h.apply(ezca(`"read.DomainID"`, `"read.Domain"`), nil)
 	changed.ConfigStateChecks = []statecheck.StateCheck{stored(text("a.example"), "captured", "domain_id")}
@@ -223,8 +223,8 @@ func TestAccObject_IgnoreDrift(t *testing.T) {
 		return rest(`{ name = "a", token = "`+secret+`" }`, `ignore_drift = ["token"]`)
 	}
 	h.run(h.apply(hcl("one"), nil),
-		h.apply(hcl("one"), func() { h.api.Set("1", "token", "***") }, action(plancheck.ResourceActionNoop)),
-		h.apply(hcl("two"), nil, action(plancheck.ResourceActionUpdate)),
+		h.apply(hcl("one"), func() { h.api.Set("1", "token", "***") }, does(plancheck.ResourceActionNoop)),
+		h.apply(hcl("two"), nil, does(plancheck.ResourceActionUpdate)),
 		h.apply(hcl("two"), func() {
 			if got := h.api.Get("1")["token"]; got != "two" {
 				t.Errorf("token %v", got)
@@ -268,7 +268,7 @@ func TestAccObject_FailedUpdateKeepsState(t *testing.T) {
 	h.run(h.apply(ezca(), nil),
 		resource.TestStep{PreConfig: func() { h.api.FailWith("update", 1, 200, `{"Success":false,"Message":"locked"}`) },
 			Config: h.config(ezca("= 30", "= 31")), ExpectError: regexp.MustCompile("locked")},
-		h.apply(ezca("= 30", "= 31"), nil, action(plancheck.ResourceActionUpdate), before(t, "Days", "30")))
+		h.apply(ezca("= 30", "= 31"), nil, does(plancheck.ResourceActionUpdate), before(t, "Days", "30")))
 }
 
 func TestAccObject_Tainted(t *testing.T) {
@@ -276,7 +276,7 @@ func TestAccObject_Tainted(t *testing.T) {
 	h.run(resource.TestStep{PreConfig: func() { h.api.HideFor(1 << 20) },
 		Config: h.config(ezca(`absent = {`, `settle_timeout = "1s"
     absent = {`)), ExpectError: regexp.MustCompile(`(?s)duplicate.*untaint`)},
-		h.apply(ezca(), func() { h.api.HideFor(0) }, action(plancheck.ResourceActionReplace)))
+		h.apply(ezca(), func() { h.api.HideFor(0) }, does(plancheck.ResourceActionReplace)))
 }
 
 func TestAccObject_Numbers(t *testing.T) {

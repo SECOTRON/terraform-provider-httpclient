@@ -8,6 +8,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
@@ -28,6 +29,7 @@ type httpclientProvider struct{ version string }
 var (
 	_ provider.ProviderWithValidateConfig     = (*httpclientProvider)(nil)
 	_ provider.ProviderWithEphemeralResources = (*httpclientProvider)(nil)
+	_ provider.ProviderWithActions            = (*httpclientProvider)(nil)
 )
 
 // providerData is shared with every resource. Its fields are nil while the
@@ -195,11 +197,15 @@ func logAttempt(ctx context.Context, a httpx.AttemptLog) {
 }
 
 func (p *httpclientProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{newObjectResource}
+	return []func() resource.Resource{newObjectResource, newRequestResource}
 }
 
 func (p *httpclientProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{newRequestDataSource}
+}
+
+func (p *httpclientProvider) Actions(context.Context) []func() action.Action {
+	return []func() action.Action{newRequestAction}
 }
 
 func (p *httpclientProvider) EphemeralResources(context.Context) []func() ephemeral.EphemeralResource {

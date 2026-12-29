@@ -25,15 +25,15 @@ func TestAccImport(t *testing.T) {
 	h.api.Set("7", "tags", []any{map[string]any{"k": "v", "noise": 1}})
 	h.api.Set("7", "other", "unmanaged")
 	hcl := rest(`{ name = "a", tags = [{ k = "v" }] }`, "")
-	first := h.apply(hcl, nil, action(plancheck.ResourceActionUpdate))
+	first := h.apply(hcl, nil, does(plancheck.ResourceActionUpdate))
 	first.ConfigStateChecks = []statecheck.StateCheck{stored(text("7"), "captured", "id")}
 	h.run(h.importStep(hcl, importID), first,
 		h.apply(hcl, func() {
 			if n := h.sent("create", "update", "delete"); n != 0 {
 				t.Errorf("%d writes", n)
 			}
-		}, action(plancheck.ResourceActionNoop)),
-		h.apply(rest(`{ name = "b", tags = [{ k = "v" }] }`, ""), nil, action(plancheck.ResourceActionUpdate)))
+		}, does(plancheck.ResourceActionNoop)),
+		h.apply(rest(`{ name = "b", tags = [{ k = "v" }] }`, ""), nil, does(plancheck.ResourceActionUpdate)))
 	if n := h.sent("update"); n != 1 {
 		t.Errorf("%d updates", n)
 	}
@@ -43,7 +43,7 @@ func TestAccImport_Different(t *testing.T) {
 	h := newHarness(t)
 	h.api.Set("7", "name", "old")
 	h.run(h.importStep(rest(`{ name = "new" }`, ""), `{"read": {"path": "/objects/7"}, "body": {"name": null}, "captured": {"id": "7"}}`),
-		h.apply(rest(`{ name = "new" }`, ""), nil, action(plancheck.ResourceActionUpdate), before(t, "name", "old")))
+		h.apply(rest(`{ name = "new" }`, ""), nil, does(plancheck.ResourceActionUpdate), before(t, "name", "old")))
 	if n := h.sent("update"); n != 1 {
 		t.Errorf("%d updates", n)
 	}
@@ -58,12 +58,12 @@ func TestAccImport_Secret(t *testing.T) {
   secret_body_version = `+version)
 	}
 	h.run(h.importStep(hcl("1"), importID),
-		h.apply(hcl("1"), nil, action(plancheck.ResourceActionUpdate)),
+		h.apply(hcl("1"), nil, does(plancheck.ResourceActionUpdate)),
 		h.apply(hcl("2"), func() {
 			if h.sent("update") != 0 || h.rec.count("plan WARNING", "secret is not sent") == 0 {
 				t.Errorf("%d updates, diagnostics %q", h.sent("update"), h.rec.texts)
 			}
-		}, action(plancheck.ResourceActionUpdate)))
+		}, does(plancheck.ResourceActionUpdate)))
 	if r := h.api.Requests("update"); len(r) != 1 || r[0].Body.(map[string]any)["password"] != "pw-2" {
 		t.Errorf("%+v", r)
 	}
