@@ -1,0 +1,10 @@
+version: "2"
+linters:
+  default: none
+  enable: [bodyclose, errcheck, errorlint, gosec, govet, misspell, noctx, staticcheck, unused]
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [gosec, noctx]
+formatters:
+  enable: [gofmt]
